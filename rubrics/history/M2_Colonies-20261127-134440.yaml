@@ -1,0 +1,100 @@
+# Rubric for М2 – Colonies (10 points)
+# Drafted by qwen3.5:9b on 2026-11-27 11:04. Status: approved 2026-11-27 11:17.
+#
+# Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 10.
+# Then approve it:   .venv/bin/python main.py approve M2_Colonies
+# Editing an approved rubric voids the approval until you approve it again.
+task_id: M2_Colonies
+label: М2 – Colonies
+total_points: 10.0
+approved: true
+approved_at: '2026-11-27T11:17:59.157300'
+approved_hash: 3a153104a77f84ae
+drafted_by: qwen3.5:9b
+drafted_at: '2026-11-27T11:04:54.576021'
+source: Page 3 (File 2 instructions)
+notes:
+- 'Total points sum: 10. All criteria map directly to File 2 tasks in the PDF.'
+- Criterion c6 requires verifying that exactly 3 rows are empty between the main table and the moved data from Column
+  K.
+criteria:
+- id: c1
+  description: Save the CSV file as an Excel workbook (.xlsx) named 'Colonies_[YourName].xlsx'.
+  points: 1.0
+  check_method: File extension is .xlsx and filename starts with 'Colonies_' followed by a name.
+  evidence_needed:
+  - 'File extension: .xlsx'
+  - 'Filename pattern: Colonies_*.xlsx'
+  partial_credit: null
+- id: c2
+  description: Insert two empty rows at the very beginning of the worksheet (before row 1).
+  points: 1.0
+  check_method: Row 1 is empty; Row 2 contains 'April to June Statistics'. Total visible data starts at Row 4.
+  evidence_needed:
+  - 'Sheet!A1 value: Empty'
+  - 'Sheet!A2 value: ''April to June Statistics'''
+  partial_credit: null
+- id: c3
+  description: Enter the text 'April to June Statistics' in cell A2.
+  points: 1.0
+  check_method: Cell A2 contains exactly the text 'April to June Statistics'.
+  evidence_needed:
+  - 'Sheet!A2 value: ''April to June Statistics'''
+  partial_credit: null
+- id: c4
+  description: Set column A width to exactly 145 pixels.
+  points: 1.0
+  check_method: Column A Width property equals 145.
+  evidence_needed:
+  - 'Sheet!Columns.A.Width: 145'
+  partial_credit: null
+- id: c5
+  description: AutoFit columns B through H.
+  points: 1.0
+  check_method: Columns B to H have AutoFit width (not a fixed pixel value).
+  evidence_needed:
+  - 'Sheet!Columns.B.Width: AutoFit'
+  - 'Sheet!Columns.H.Width: AutoFit'
+  partial_credit: null
+- id: c6
+  description: Move the data originally in column K to start at column A, with exactly three empty rows between
+    the main table and this new data.
+  points: 1.0
+  check_method: The content of the old Column K is now in Column A. There are exactly 3 empty rows (A4, A5, A6)
+    between the header/data block and the moved content.
+  evidence_needed:
+  - 'Sheet!A4 value: Empty'
+  - 'Sheet!A5 value: Empty'
+  - 'Sheet!A6 value: Empty'
+  - Sheet!A7 contains first row of original Column K data
+  partial_credit: null
+- id: c7
+  description: Fix the misaligned 'Virginia' entry so numbers are in correct columns.
+  points: 1.0
+  check_method: The text 'Virginia' is in a column intended for text (likely Column A or B depending on context),
+    and the associated number is in the numeric column. No text appears in numeric cells.
+  evidence_needed:
+  - 'Sheet!Cell containing ''Virginia'': Text format'
+  - 'Adjacent cell with number: Number format'
+  partial_credit: null
+- id: c8
+  description: Rename the worksheet to 'Colonies_Apr_to_June'.
+  points: 1.0
+  check_method: The sheet tab name is exactly 'Colonies_Apr_to_June'.
+  evidence_needed:
+  - 'SheetName: Colonies_Apr_to_June'
+  partial_credit: null
+- id: c9
+  description: Zoom the workbook view to 120%.
+  points: 1.0
+  check_method: The zoom level of the active window is set to 120%.
+  evidence_needed:
+  - 'Window.Zoom: 120%'
+  partial_credit: null
+- id: c10
+  description: Freeze the top row (header) of the worksheet.
+  points: 1.0
+  check_method: The 'View' settings show 'Freeze Panes' set to freeze Row 1.
+  evidence_needed:
+  - 'Sheet!FreezePanes.Row: 1'
+  partial_credit: null

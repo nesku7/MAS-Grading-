@@ -1,0 +1,18 @@
+# Copy to tests/fixtures.local.yaml (git-ignored) and fill in submissions from your own course.
+# Tests that check real submissions read their paths and names from it; without it they are skipped.
+# Paths are relative to paths.submissions in config.yaml.
+students:
+  a:          {folder: StudentA, name: Student A}   # Starter .xlsx whose Summary!A2 holds the text 'Total';
+                                                     # Cornerstone2 with 7 of 14 'corn' replaced
+  missing:    {folder: StudentB, name: Student B}   # did not submit Cornerstone2
+  xls:        {folder: StudentC, name: Student C}   # Cornerstone2 still in legacy .xls (14 x 'corn')
+  ambiguous:  {folder: StudentD, name: Student D}   # two candidate files for Cornerstone_Starter
+files:
+  a_starter: StudentA/Cornerstone_Mod1_Student_A.xlsx
+  a_cs2: StudentA/Cornerstone2_Mod1_Student_A.xlsx
+  a_colonies: StudentA/Colonies_Student_A.xlsx            # column A width 20.71
+  a_beehive: StudentA/Beehive_data_Student_A.xlsx          # no empty columns inside 'Oct-Dec 18'
+  pdf_starter: StudentE/Cornerstone_Mod1_Student_E.pdf     # PDF with embedded Cambria
+  xls_cs2: StudentC/Cornerstone2_Mod1_Student_C.xls
+  csv_colonies: StudentF/Colonies_Student_F.csv
+  noext_volunteers: StudentG/Cornerstone_volunteers_list_starter_Student_G   # file without extension

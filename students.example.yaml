@@ -1,0 +1,4 @@
+# Copy to students.yaml (git-ignored: it holds real names) and list your own students.
+# Student folder (inside paths.submissions) -> name used in reports and feedback.
+StudentA: "Student A"
+StudentB: "Student B"

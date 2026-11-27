@@ -1,0 +1,99 @@
+# Rubric for М1 – Cornerstone_Starter (PDF) (9 points)
+# Drafted by qwen3.5:9b on 2026-11-27 11:01. Status: DRAFT, not approved.
+#
+# Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 9.
+# Then approve it:   .venv/bin/python main.py approve M1_Cornerstone_Starter
+# Editing an approved rubric voids the approval until you approve it again.
+task_id: M1_Cornerstone_Starter
+label: М1 – Cornerstone_Starter (PDF)
+total_points: 9.0
+approved: false
+approved_at: null
+approved_hash: null
+drafted_by: qwen3.5:9b
+drafted_at: '2026-11-27T11:01:33.975277'
+source: Module1.pdf pages 2-4
+notes:
+- 'Задачата се оценява по експортирания PDF: в PDF няма адреси на клетки, затова доказателствата са текстът на страниците,
+  редът на стойностите, общата сума (159,863) и вградените шрифтове.'
+- Файл 1 се оценява по експортирания PDF. Ако е предаден .xlsx вместо PDF – оценява се самият .xlsx, но без точките
+  за PDF експорт.
+- Шрифтът (Arial → Cambria) в PDF се проверява по вградените шрифтове на PDF файла.
+- 'Очаквана стойност в Summary!A2: 159,863 (центрирана). Тя е и общата сума, когато Produce!E7 = 6694.'
+- Rewritten by Claude on 2026-11-27 for PDF grading, based on the task PDF and the manual grading notes; review
+  before approving.
+criteria:
+- id: c1
+  description: 'AutoFill: Въведете Qtr1 в клетка B1 на листа Produce.'
+  points: 1.0
+  check_method: 'PDF: pdf_text of the Produce page — the header row reads ''Produce'' followed by ''Qtr1'' as the
+    first quarter heading. If the student submitted the .xlsx instead of a PDF, check the cell directly with read_cells:
+    Produce!B1 = ''Qtr1''.'
+  evidence_needed:
+  - 'pdf_text of the Produce page: the header row'
+  partial_credit: 0 if the first heading is not exactly Qtr1 (e.g. Q1).
+- id: c2
+  description: 'AutoFill: Използвайте AutoFill, за да запълните четирите quarters на годината до клетка E1.'
+  points: 1.0
+  check_method: 'PDF: the header row continues Qtr1, Qtr2, Qtr3, Qtr4 in this order (pdf_find_text finds each of
+    Qtr2, Qtr3, Qtr4 on the Produce page). If the student submitted the .xlsx instead of a PDF, check the cell directly
+    with read_cells: Produce!B1:E1 = Qtr1..Qtr4.'
+  evidence_needed:
+  - pdf_find_text for Qtr2, Qtr3 and Qtr4
+  - their order in the header row
+  partial_credit: 1 point when the four quarters were filled even with a different label (e.g. Q1–Q4); 0 when only
+    Qtr1 is visible or the Produce sheet is missing from the PDF.
+- id: c3
+  description: 'Edit cell contents: Променете съдържанието на клетка E7 на стойността 6694.'
+  points: 1.0
+  check_method: 'PDF: the value 6,694 appears in the Produce table (pdf_find_text ''6,694'' or ''6694''), and the
+    grand total on the Summary page is 159,863. A total of e.g. 154,863 means E7 was not set to 6694. If the student
+    submitted the .xlsx instead of a PDF, check the cell directly with read_cells: Produce!E7 = 6694.'
+  evidence_needed:
+  - pdf_find_text for 6,694
+  - the total shown on the Summary page
+  partial_credit: 0 if 6,694 is not found or the total is not 159,863; 0 if the Produce sheet is not in the PDF.
+- id: c4
+  description: 'Locate named cell: Намерете именената клетка Total.'
+  points: 1.0
+  check_method: 'PDF: the Summary page is present and its cell A2 area (below ''Total Profit'') holds an entry taken
+    from the named cell — i.e. the student located Total. Any attempt counts here; whether the value is right is
+    criterion c5. If the student submitted the .xlsx instead of a PDF, check the cell directly with read_cells:
+    the defined name Total exists and Summary!A2 is filled.'
+  evidence_needed:
+  - pdf_text of the Summary page
+  partial_credit: 0 if the Summary sheet is missing from the PDF or A2 is empty.
+- id: c5
+  description: 'Locate named cell: Въведете съдържанието на именената клетка Total в клетка A2 на листа Summary.'
+  points: 1.0
+  check_method: 'PDF: the Summary page shows the number 159,863 as the value under ''Total Profit'' (cell A2). Not
+    the word ''Total'', not another number (e.g. 156,836), not ''Apples'', not #REF!, not the whole Total row. If
+    the student submitted the .xlsx instead of a PDF, check the cell directly with read_cells: Summary!A2 = 159863
+    (value or formula result).'
+  evidence_needed:
+  - pdf_text of the Summary page
+  - pdf_find_text for 159,863
+  partial_credit: 0 for any other content in A2.
+- id: c6
+  description: 'Find & Replace: Намерете и заменете всички клетки с шрифт Arial на шрифт Cambria в целия работен
+    файл.'
+  points: 2.0
+  check_method: 'PDF: pdf_overview embedded_fonts — no Arial, ArialMT or Liberation Sans (Arial''s substitute) on
+    any page; Cambria is used. If the student submitted the .xlsx instead of a PDF, check the cell directly with
+    read_cells: formatting_summary shows no Arial font in any sheet.'
+  evidence_needed:
+  - pdf_overview embedded_fonts per page
+  partial_credit: 1 point if Arial (or Liberation Sans) remains only in a few cells, e.g. one heading or one column;
+    0 if the table and headings are still in Arial.
+- id: c7
+  description: 'Save as PDF: Експортирайте целия работен файл като PDF с име Cornerstone_Mod1_Име.'
+  points: 2.0
+  check_method: '1 point: ONE PDF that contains the whole workbook — both the Produce and the Summary sheet (pdf_overview
+    page count and pdf_text of each page). 1 point: the file name starts with Cornerstone_Mod1_ followed by the
+    student''s name.'
+  evidence_needed:
+  - detected file format
+  - file name
+  - which sheets appear in the PDF pages
+  partial_credit: 0 for both points if a .xlsx was submitted instead of a PDF. 1 point if only one sheet was exported,
+    or the sheets are in separate PDF files, or the name does not follow the rule.

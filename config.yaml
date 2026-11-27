@@ -1,0 +1,102 @@
+# Autograder configuration. Paths are relative to this file.
+
+llm:
+  # ollama-cloud | ollama-local | anthropic | gemini
+  backend: ollama-local        # cloud account has no usage credits (HTTP 402); local qwen3.5:9b is free and private
+  model: gpt-oss:120b          # alternatives on Ollama Cloud: qwen3-coder:480b, deepseek-v3.1:671b
+  temperature: 0.0
+  enforce_schema: true         # ask the server to constrain output to the JSON schema (Ollama backends)
+  backends:
+    ollama-cloud:
+      host: https://ollama.com   # API key read from OLLAMA_API_KEY (.env)
+    ollama-local:
+      host: http://localhost:11434
+      model: qwen3.5:9b
+      think: false               # thinking replies land in a field AutoGen drops -> empty answers
+      max_tokens: 6144           # caps a reply; small models can loop until the context is full (looks like a hang)
+      request_timeout_s: 300     # stop waiting for one model call; the run stops with a "resume" hint (server likely stuck)
+    anthropic:                   # needs ANTHROPIC_API_KEY (separate from a Claude subscription)
+      model: claude-sonnet-5-5
+    gemini:                      # needs GEMINI_API_KEY
+      model: gemini-2.5-pro
+      base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+
+paths:
+  # Untouched submissions (the student folders themselves carry grading notes from the manual pass).
+  submissions: ../_originals_backup
+  task_pdfs: ..
+  rubrics: rubrics
+  runs: runs
+  overrides: submission_overrides.yaml
+  students: students.yaml            # folder -> full name for reports
+  reference_report: ../Финален_доклад_оценки.xlsx   # earlier manual grades, used by `calibrate`
+
+# Language for criterion names, feedback and the report (bg = Bulgarian).
+language: bg
+
+# One entry per gradable file. `match` keywords are checked against the normalised filename
+# (lowercase, spaces/dashes -> underscores) in order; the first task whose rule matches wins.
+# `section` tells the RubricDesigner which part of the task PDF belongs to this file.
+# `grading_notes` are your own policies; they are passed to the agents and copied into the rubric.
+tasks:
+  - id: M1_Cornerstone_Starter
+    module: 1
+    label: "М1 – Cornerstone_Starter (PDF)"
+    short: "М1 файл 1"
+    points: 9
+    task_pdf: Module1.pdf
+    section: "File 1: Cornerstone_Starter.xlsx"
+    match: {any: [cornerstone_mod, cornerstone1, cornerstone_starter, cornerstone_mode]}
+    expected_formats: [pdf]
+    grading_notes:
+      - "Файл 1 се оценява по експортирания PDF. Ако е предаден .xlsx вместо PDF – оценява се самият .xlsx, но без точките за PDF експорт."
+      - "Шрифтът (Arial → Cambria) в PDF се проверява по вградените шрифтове на PDF файла."
+  - id: M1_Cornerstone2
+    module: 1
+    label: "М1 – Cornerstone2"
+    short: "М1 файл 2"
+    points: 9
+    task_pdf: Module1.pdf
+    section: "File 2: Cornerstone2_starter.xls"
+    match: {all: [cornerstone2]}
+    expected_formats: [xlsx]
+    grading_notes:
+      - "„corn“ се среща 14 пъти в книгата; ако е заменено само в част от листовете (напр. 7/14) – 1 т. от 2."
+  - id: M2_Beehive
+    module: 2
+    label: "М2 – Beehive"
+    short: "М2 Beehive"
+    points: 8
+    task_pdf: Module2.pdf
+    section: "File 1: Cornerstone_beehive_data_starter.xlsx"
+    match: {any: [beehive]}
+    expected_formats: [xlsx]
+    grading_notes:
+      - "„Ненужни“ са празните редове вътре в таблицата (Oct-Dec 18: редове 12, 23, 34, 45, 51, 53) и празните колони D:E в Jul-Sept 18; празните редове преди бележките не се броят за грешка."
+      - "Paste Special = 1 т. копиране + 1 т. заглавия във всички листове + 2 т. ширини на колоните."
+  - id: M2_Colonies
+    module: 2
+    label: "М2 – Colonies"
+    short: "М2 Colonies"
+    points: 10
+    task_pdf: Module2.pdf
+    section: "File 2: Cornerstone_honeybee_colonies_starter.csv"
+    match: {any: [colonies]}
+    expected_formats: [xlsx]
+    grading_notes:
+      - "Правилното подравняване е редът Vermont да получи 8 / 2600 / 140 / 2 и всички следващи редове да се изместят нагоре в колони E–H."
+      - "AutoFit за B–H се признава, когато ширините са различни от стандартните (13) и от ширините, останали от импорт през Numbers."
+  - id: M3_Volunteers
+    module: 3
+    label: "М3 – Volunteers list"
+    short: "М3 Volunteers"
+    points: 70
+    task_pdf: Module3.pdf
+    section: "File: Cornerstone_volunteers_list_starter.xlsx"
+    match: {any: [volunteers]}
+    expected_formats: [xlsx]
+    grading_notes:
+      - "First/Last Name форматирането (задачи 5 и 6) се проверява в копието на работата (ред 32 нататък), тъй като в оригиналната таблица то трябва да бъде изчистено в задача 8."
+      - "Подравняване „Bottom“ на заглавията се признава и когато е оставено по подразбиране (Excel го записва като празна стойност)."
+      - "Тестовият ред (Num 12): 1 т. за име/дата/дни, 1 т. за телефони/роли, 3 т. за еднакъв формат с останалите редове. Дата, въведена като текст „12/31/2020“, се приема за данни, но не и за формат."
+      - "Ако студентът е работил в повече от един лист (напр. „VolunteersList (2)“ или отделен лист „My work“), оценява се по-пълната версия; посочи кой лист е оценен."

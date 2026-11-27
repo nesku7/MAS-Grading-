@@ -1,0 +1,14 @@
+.env
+.venv/
+__pycache__/
+runs/
+.pytest_cache/
+.cache/
+
+# Personal data: real student names and paths to real submissions stay local
+students.yaml
+tests/fixtures.local.yaml
+
+# OS / editor
+.DS_Store
+*.pyc

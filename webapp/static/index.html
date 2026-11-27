@@ -1,0 +1,1345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autograder</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #1d2330; --muted: #677084; --line: #e3e6ec; --soft: #eef1f5;
+  --accent: #2f5bd3; --accent-ink: #ffffff;
+  --grader: #2f5bd3; --reviewer: #7a3fc2; --designer: #0f7f74; --auditor: #b5561b; --feedback: #a23a6b; --user: #677084;
+  --ok: #1d8a4e; --ok-bg: #e5f5ec; --warn: #a86200; --warn-bg: #fdf1dc; --bad: #c0352b; --bad-bg: #fbe7e5;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151b; --panel: #1a1e26; --ink: #e5e8ef; --muted: #9aa3b5; --line: #2a303b; --soft: #222833;
+    --accent: #6d8ff0; --accent-ink: #0d1117;
+    --grader: #7d9cf2; --reviewer: #b58ae8; --designer: #4fc2b4; --auditor: #e59a62; --feedback: #e284b1; --user: #9aa3b5;
+    --ok: #5fcf8f; --ok-bg: #173226; --warn: #f0b456; --warn-bg: #3a2c12; --bad: #f08379; --bad-bg: #3b1d1b;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+button, select, input { font: inherit; color: inherit; }
+header { display: flex; align-items: center; gap: 14px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.run { background: var(--accent); animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+nav { display: flex; gap: 2px; margin-left: auto; overflow-x: auto; max-width: 100%; }
+nav button { border: 0; background: none; padding: 7px 12px; border-radius: 7px; cursor: pointer; color: var(--muted); }
+nav button.active { background: var(--soft); color: var(--ink); font-weight: 600; }
+main { padding: 16px 18px 40px; }
+.tab { display: none; } .tab.active { display: block; }
+.grid-live { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .grid-live { grid-template-columns: 1fr; } }
+.grid-live > * { min-width: 0; }
+#feedFilter { flex-wrap: wrap; }
+@media (max-width: 700px) { main { padding: 12px 10px 40px; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+.panel + .panel { margin-top: 14px; }
+.seg { display: flex; background: var(--soft); border-radius: 8px; padding: 3px; gap: 2px; }
+.seg button { flex: 1; border: 0; background: none; padding: 6px 4px; border-radius: 6px; cursor: pointer; color: var(--muted); font-size: 13px; }
+.seg button.active { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); font-weight: 600; }
+.field { margin-top: 12px; }
+.field > label, .field > .lbl { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+.field .lbl a { color: var(--accent); cursor: pointer; text-decoration: none; }
+.checks { max-height: 210px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+.checks label { display: flex; gap: 8px; align-items: center; padding: 3px 0; font-size: 13px; cursor: pointer; }
+.checks .meta { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+select { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
+.btn { border: 1px solid var(--line); background: var(--panel); padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+.btn:hover { background: var(--soft); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.btn.primary:disabled { opacity: .45; cursor: not-allowed; }
+.btn.danger { color: var(--bad); }
+.btn.small { padding: 3px 10px; font-size: 12.5px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.err { color: var(--bad); font-size: 13px; margin-top: 8px; white-space: pre-wrap; }
+#log { font-family: var(--mono); font-size: 12px; max-height: 230px; overflow: auto; white-space: pre-wrap; color: var(--muted); }
+#log div { padding: 1px 0; }
+/* feed */
+.feedbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.feedbar .spacer { flex: 1; }
+#feed { display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 170px); overflow: auto; padding-right: 4px; }
+.empty { color: var(--muted); text-align: center; padding: 50px 10px; }
+.group { position: sticky; top: 0; background: var(--bg); z-index: 1; padding: 10px 2px 4px; font-weight: 650; font-size: 13px; display: flex; gap: 8px; align-items: center; }
+.group .sub { color: var(--muted); font-weight: 400; }
+.ev { border: 1px solid var(--line); background: var(--panel); border-radius: 9px; padding: 8px 11px; border-left: 3px solid var(--line); min-width: 0; }
+.ev .who { font-size: 12px; font-weight: 650; display: flex; gap: 8px; align-items: center; }
+.ev .who .t { color: var(--muted); font-weight: 400; margin-left: auto; font-size: 11px; }
+.ev .body { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ev.grader { border-left-color: var(--grader); } .ev.grader .who { color: var(--grader); }
+.ev.reviewer { border-left-color: var(--reviewer); } .ev.reviewer .who { color: var(--reviewer); }
+.ev.rubric_designer { border-left-color: var(--designer); } .ev.rubric_designer .who { color: var(--designer); }
+.ev.auditor { border-left-color: var(--auditor); } .ev.auditor .who { color: var(--auditor); }
+.ev.feedback_writer { border-left-color: var(--feedback); } .ev.feedback_writer .who { color: var(--feedback); }
+.ev.user .who { color: var(--user); }
+.ev.tool { background: var(--soft); border-style: dashed; padding: 6px 10px; }
+.ev.tool .call { font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.ev.tool .call b { color: var(--ink); }
+.arg { color: var(--muted); }
+.ev.sys { background: none; border: 0; padding: 2px 4px; color: var(--muted); font-size: 12px; }
+.ev.good { border-left-color: var(--ok); } .ev.warnc { border-left-color: var(--warn); background: var(--warn-bg); } .ev.badc { border-left-color: var(--bad); background: var(--bad-bg); }
+details > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; list-style: none; }
+details > summary::before { content: "▸ "; } details[open] > summary::before { content: "▾ "; }
+pre.json { font-family: var(--mono); font-size: 11.5px; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 8px; max-height: 320px; overflow: auto; margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 650; }
+.badge.ok { background: var(--ok-bg); color: var(--ok); } .badge.warn { background: var(--warn-bg); color: var(--warn); } .badge.bad { background: var(--bad-bg); color: var(--bad); } .badge.n { background: var(--soft); color: var(--muted); }
+table.scores { border-collapse: collapse; width: 100%; margin-top: 6px; font-size: 12.5px; }
+table.scores td, table.scores th { border-top: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+table.scores th { color: var(--muted); font-weight: 600; font-size: 11.5px; }
+td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* results */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.stat .v { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.stat .k { color: var(--muted); font-size: 12px; }
+.matrix-wrap { overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+table.matrix { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.matrix th, table.matrix td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+table.matrix th { position: sticky; top: 0; background: var(--panel); font-weight: 600; font-size: 12px; color: var(--muted); }
+table.matrix td:first-child, table.matrix th:first-child { text-align: left; position: sticky; left: 0; background: var(--panel); }
+td.cell { cursor: pointer; font-variant-numeric: tabular-nums; position: relative; }
+td.cell:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
+td.cell .flag { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+td.cell.high .flag { background: var(--bad); }
+td.na { color: var(--muted); }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 100vw); background: var(--panel); border-left: 1px solid var(--line); box-shadow: -8px 0 30px rgba(0,0,0,.15); transform: translateX(105%); transition: transform .2s; z-index: 20; display: flex; flex-direction: column; }
+.drawer.open { transform: none; }
+.drawer .head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: center; }
+.drawer .head h3 { margin: 0; font-size: 15px; }
+.drawer .content { padding: 14px 18px 40px; overflow: auto; }
+.crit { border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; margin-bottom: 8px; }
+.crit .top { display: flex; gap: 10px; align-items: baseline; }
+.crit .top .d { font-weight: 600; flex: 1; }
+.bar { height: 5px; background: var(--soft); border-radius: 3px; margin: 6px 0; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--ok); }
+.crit ul { margin: 4px 0 0; padding-left: 18px; font-size: 12.5px; }
+.crit.review { border-width: 2px; } .crit.review.todo { border-color: var(--warn); background: var(--warn-bg); } .crit.review.done { border-color: var(--ok); background: var(--ok-bg); }
+.crit .reason { font-size: 13px; margin-top: 4px; }
+.issues li { margin: 3px 0; }
+.md h1 { font-size: 18px; } .md h2 { font-size: 15px; margin-top: 18px; } .md table { border-collapse: collapse; } .md td, .md th { border: 1px solid var(--line); padding: 3px 8px; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; z-index: 30; align-items: center; justify-content: center; padding: 16px; }
+.modal.open { display: flex; }
+.modal .box { background: var(--panel); border-radius: 12px; width: min(900px, 100%); max-height: 88vh; overflow: auto; padding: 18px 22px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; }
+.card:hover { border-color: var(--accent); }
+.card.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.card .t { font-weight: 600; } .card .s { color: var(--muted); font-size: 12px; margin-top: 4px; }
+/* Narrow windows: the header wraps onto several lines, so let it scroll away instead of covering the page,
+   and the rubric picker becomes a swipeable strip so the selected draft stays in view. */
+@media (max-width: 700px) {
+  header { position: static; gap: 8px; padding: 8px 12px; }
+  #rubricCards { display: flex; overflow-x: auto; gap: 8px; padding-bottom: 4px; scroll-snap-type: x proximity; }
+  #rubricCards .card { flex: 0 0 auto; max-width: 70vw; padding: 8px 10px; scroll-snap-align: start; }
+  #rubricCards .card .t { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #rubricCards .card > div[style] { margin-top: 4px !important; }
+  #rubricView table.scores { display: block; overflow-x: auto; }
+}
+table.plain { border-collapse: collapse; width: 100%; font-size: 13px; background: var(--panel); }
+table.plain th, table.plain td { border-bottom: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+table.plain th { color: var(--muted); font-size: 12px; font-weight: 600; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.toolbar select { width: auto; min-width: 240px; }
+@media (max-width: 700px) { .toolbar select { min-width: 0; flex: 1 1 100%; } }
+/* now + step log */
+#nowPanel .head, #stepPanel .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+#nowPanel .head h2, #stepPanel .head h2 { margin: 0; }
+.now { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px 12px; font-size: 13px; }
+.now .k { color: var(--muted); font-size: 12px; padding-top: 1px; }
+.now .who { font-weight: 650; }
+.now .wait { font-variant-numeric: tabular-nums; }
+.now-alert { margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 12.5px; }
+.now-alert.warn { background: var(--warn-bg); color: var(--warn); } .now-alert.bad { background: var(--bad-bg); color: var(--bad); }
+.progress { height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.progress > i { display: block; height: 100%; background: var(--accent); }
+.steps { max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+table.steplog { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+table.steplog th { position: sticky; top: 0; background: var(--panel); text-align: left; color: var(--muted); font-weight: 600; font-size: 11.5px; padding: 5px 8px; border-bottom: 1px solid var(--line); z-index: 1; }
+table.steplog td { padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.steplog td.t { font-family: var(--mono); font-size: 11.5px; white-space: nowrap; color: var(--muted); }
+table.steplog td.d { font-family: var(--mono); font-size: 11.5px; white-space: nowrap; text-align: right; color: var(--muted); }
+table.steplog td.w { white-space: nowrap; font-weight: 600; }
+table.steplog td.x { overflow-wrap: anywhere; }
+table.steplog td.x .det { color: var(--muted); }
+table.steplog tr.sub td { background: var(--soft); font-weight: 650; }
+table.steplog tr.warn td.x { color: var(--warn); } table.steplog tr.bad td.x { color: var(--bad); } table.steplog tr.good td.x { color: var(--ok); }
+table.steplog tr.pending td { color: var(--accent); font-style: italic; }
+@media (max-width: 700px) { table.steplog td.d, table.steplog th.d { display: none; } table.steplog td.w { white-space: normal; } }
+/* agent flow diagram */
+#flowPanel { margin-bottom: 12px; }
+#flowPanel > summary { list-style: none; cursor: pointer; }
+.fn.wait rect.box { stroke: var(--warn); stroke-width: 3; stroke-dasharray: 6 4; animation: flowdash .8s linear infinite; }
+.fn text.w { font-size: 10.5px; font-weight: 650; fill: var(--warn); }
+#flowPanel .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+#flowPanel .head h2 { margin: 0; }
+#flowNow { color: var(--ink); font-size: 12.5px; min-height: 18px; overflow-wrap: anywhere; }
+#flow { width: 100%; height: auto; display: block; margin-top: 6px; }
+.fn rect.box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; transition: stroke .2s; }
+.fn text.l { font-size: 13px; font-weight: 650; fill: var(--ink); }
+.fn text.s { font-size: 10.5px; fill: var(--muted); }
+.fn text.n { font-size: 10.5px; font-weight: 650; fill: var(--muted); }
+.fn.on rect.box { stroke: var(--accent); stroke-width: 3; }
+.fn.on .pulse { animation: pulse 1.2s infinite; }
+.fe path { fill: none; stroke: var(--line); stroke-width: 2; marker-end: url(#a-idle); transition: stroke .2s; }
+.fe.used path { stroke: var(--muted); marker-end: url(#a-used); }
+.fe.static path { stroke-dasharray: 4 4; }
+.fe.hot path { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 9 6; animation: flowdash .5s linear infinite; marker-end: url(#a-hot); }
+.fe.hot.warn path { stroke: var(--warn); marker-end: url(#a-warn); }
+@keyframes flowdash { to { stroke-dashoffset: -15; } }
+.fe text { font-size: 10.5px; fill: var(--muted); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
+.fe.hot text { fill: var(--ink); font-weight: 650; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.legend i { display: inline-block; width: 22px; height: 0; border-top: 3px dashed var(--accent); vertical-align: middle; margin-right: 5px; }
+/* by-task results */
+.st-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; margin-top: 12px; }
+@media (max-width: 700px) { .st-cards { grid-template-columns: 1fr; } }
+.st { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.st .top { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.st .name { font-weight: 650; flex: 1; min-width: 120px; }
+.st .score { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.st .pct { font-variant-numeric: tabular-nums; color: var(--muted); }
+.st h4 { margin: 10px 0 3px; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
+.st h4.ok { color: var(--ok); } .st h4.bad { color: var(--bad); }
+.st ul { margin: 0; padding-left: 18px; font-size: 12.5px; }
+.st li { margin: 3px 0; }
+.st li .why { color: var(--muted); display: block; }
+.st .summary { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Autograder</h1>
+  <span class="chip" id="modelChip"><span class="dot" id="healthDot"></span><span id="modelText">…</span></span>
+  <span class="chip" id="jobChip"><span class="dot" id="jobDot"></span><span id="jobText">idle</span></span>
+  <button class="btn small danger" id="cancelBtn" style="display:none">Cancel job</button>
+  <nav>
+    <button data-tab="live" class="active">Live</button>
+    <button data-tab="results">Results</button>
+    <button data-tab="bytask">By task</button>
+    <button data-tab="rubrics">Rubrics</button>
+    <button data-tab="subs">Submissions</button>
+  </nav>
+</header>
+
+<main>
+  <!-- LIVE -->
+  <section class="tab active" id="tab-live">
+    <div class="grid-live">
+      <div>
+        <div class="panel">
+          <h2>Start a job</h2>
+          <div class="seg" id="jobType">
+            <button data-type="draft-rubrics">Draft rubrics</button>
+            <button data-type="grade" class="active">Grade</button>
+            <button data-type="report">Build report</button>
+          </div>
+          <div class="field" id="f-tasks">
+            <div class="lbl"><span>Tasks</span><a data-all="tasks">all / none</a></div>
+            <div class="checks" id="taskChecks"></div>
+          </div>
+          <div class="field" id="f-students">
+            <div class="lbl"><span>Students</span><a data-all="students">all / none</a></div>
+            <div class="checks" id="studentChecks"></div>
+          </div>
+          <div class="field" id="f-resume">
+            <label>Continue an earlier run (optional)</label>
+            <select id="resumeSel"></select>
+          </div>
+          <div class="field" id="f-run" style="display:none">
+            <label>Grading run</label>
+            <select id="runSel"></select>
+          </div>
+          <div class="field" id="f-llm" style="display:none">
+            <label class="row" style="justify-content:flex-start;color:var(--ink);font-size:13px"><input type="checkbox" id="useLlm" checked> Auditor commentary and feedback prose (LLM)</label>
+          </div>
+          <div class="field" id="f-force" style="display:none">
+            <label class="row" style="justify-content:flex-start;color:var(--ink);font-size:13px"><input type="checkbox" id="force"> Replace existing rubrics (drafts and approved; old versions go to rubrics/history)</label>
+          </div>
+          <div class="field row">
+            <button class="btn primary" id="startBtn">Start</button>
+            <span class="hint" id="startHint"></span>
+          </div>
+          <div class="err" id="startErr"></div>
+        </div>
+        <div class="panel">
+          <h2>Progress</h2>
+          <div id="log"><div>No job yet.</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="panel" id="nowPanel">
+          <div class="head"><h2>Now</h2><span class="hint" id="nowClock" style="margin:0"></span></div>
+          <div id="nowBody"><div class="hint" style="margin:0">No job has run since the page was opened.</div></div>
+        </div>
+        <div class="panel" id="stepPanel">
+          <div class="head"><h2>Step log</h2><span class="hint" id="stepCount" style="margin:0"></span><span style="flex:1"></span>
+            <label class="row hint" style="margin:0"><input type="checkbox" id="stepFollow" checked> Follow</label>
+            <button class="btn small" id="stepCsv">Download CSV</button></div>
+          <div class="steps" id="steps"><div class="empty" style="padding:24px 10px">Every agent action and hand-over appears here with its timestamp.</div></div>
+        </div>
+        <details class="panel" id="flowPanel" open>
+          <summary><b>Agent flow</b> <span id="flowNow" class="hint" style="margin:0"></span></summary>
+          <svg id="flow" viewBox="0 0 800 385" role="img" aria-label="Diagram of the agents and the direction of messages between them"></svg>
+          <div class="legend"><span><i></i>message travelling now</span><span><b style="color:var(--warn)">▢</b> waiting for this agent</span><span>×n = messages along this arrow in this job</span><span>dashed grey = rubric the Grader uses</span></div>
+        </details>
+        <div class="feedbar">
+          <div class="seg" id="feedFilter" style="width:auto">
+            <button data-f="all" class="active">Everything</button>
+            <button data-f="agents">Agent messages</button>
+            <button data-f="tools">Tool calls</button>
+            <button data-f="outcomes">Outcomes</button>
+          </div>
+          <span class="spacer"></span>
+          <label class="row hint" style="margin:0"><input type="checkbox" id="follow" checked> Follow</label>
+          <span class="chip" id="evCount">0 events</span>
+        </div>
+        <div id="feed"><div class="empty">Start a job to watch the agents and their tool calls here, live.<br>Everything shown is read from the audit trail as it is written.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="tab" id="tab-results">
+    <div class="toolbar">
+      <select id="resultsRun"></select>
+      <button class="btn" id="reloadResults">Reload</button>
+      <span class="spacer" style="flex:1"></span>
+      <span id="fileLinks" class="row"></span>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="matrix-wrap" id="matrix"><div class="empty">No grading run yet.</div></div>
+    <p class="hint">Click a cell to see scores, evidence and the agent trace, and to approve or change the grade. Orange dot = needs your review, red = high severity, ✓ / ✎ = you approved / changed it.</p>
+  </section>
+
+  <!-- BY TASK -->
+  <section class="tab" id="tab-bytask">
+    <div class="toolbar">
+      <select id="btTask" aria-label="Task"></select>
+      <select id="btRun" aria-label="Grading run"></select>
+      <select id="btSort" aria-label="Sort" style="min-width:0"><option value="name">Sort by name</option><option value="score">Sort by score</option><option value="review">Needs my review first</option></select>
+      <button class="btn" id="btReload">Reload</button>
+      <span style="flex:1"></span>
+      <button class="btn primary" id="btGrade">Grade all students on this task</button>
+    </div>
+    <div class="err" id="btErr"></div>
+    <div class="stats" id="btStats"></div>
+    <div id="btCrit"></div>
+    <div id="btBody"><div class="empty">Choose a task.</div></div>
+  </section>
+
+  <!-- RUBRICS -->
+  <section class="tab" id="tab-rubrics">
+    <div class="cards" id="rubricCards"></div>
+    <div class="panel" id="rubricView" style="margin-top:14px"><div class="empty">Choose a task.</div></div>
+  </section>
+
+  <!-- SUBMISSIONS -->
+  <section class="tab" id="tab-subs">
+    <div class="panel" style="padding:0;overflow:auto"><table class="plain" id="subsTable"></table></div>
+  </section>
+</main>
+
+<div class="drawer" id="drawer">
+  <div class="head"><h3 id="drawerTitle"></h3><span class="spacer" style="flex:1"></span><button class="btn small" id="drawerClose">Close</button></div>
+  <div class="content" id="drawerBody"></div>
+</div>
+<div class="modal" id="modal"><div class="box"><div class="row" style="justify-content:flex-end"><button class="btn small" id="modalClose">Close</button></div><div id="modalBody" class="md"></div></div></div>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => (n == null ? "–" : Number.isInteger(n) ? String(n) : (Math.round(n * 100) / 100).toString());
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const text = await r.text();
+  let data; try { data = JSON.parse(text); } catch { data = text; }
+  if (!r.ok) throw new Error((data && data.detail) || text || r.statusText);
+  return data;
+}
+
+const S = { app: null, job: null, jobType: "grade", filter: "all", lastKey: null, count: 0, names: {}, tasks: {}, results: null };
+const AGENT_NAMES = { grader: "Grader", reviewer: "Reviewer", rubric_designer: "RubricDesigner", auditor: "Auditor", feedback_writer: "FeedbackWriter", user: "Task", smoke: "Smoke test" };
+
+// ------------------------------------------------------------------ tabs
+$$("nav button").forEach((b) => b.onclick = () => showTab(b.dataset.tab));
+function showTab(t) {
+  $$("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
+  $$(".tab").forEach((s) => s.classList.toggle("active", s.id === "tab-" + t));
+  if (t === "results") loadResults();
+  if (t === "subs") loadSubs();
+  if (t === "rubrics") { renderRubricCards(); openFirstRubric(); }
+  if (t === "bytask") loadByTask();
+}
+
+// ------------------------------------------------------------------ state
+async function loadState() {
+  S.app = await api("/api/state");
+  S.names = Object.fromEntries(S.app.students.map((s) => [s.folder, s.name]));
+  S.tasks = Object.fromEntries(S.app.tasks.map((t) => [t.id, t]));
+  $("#modelText").textContent = `${S.app.backend} · ${S.app.model}`;
+  const rub = Object.fromEntries(S.app.rubrics.map((r) => [r.task_id, r.status]));
+  fillChecks("#taskChecks", S.app.tasks.map((t) => ({ v: t.id, l: t.label, m: rub[t.id]?.startsWith("approved") ? "approved" : rub[t.id] || "" })), "tasks");
+  fillChecks("#studentChecks", S.app.students.map((s) => ({ v: s.folder, l: s.name, m: s.folder })), "students");
+  const grades = S.app.runs.filter((r) => r.kind === "grade");
+  $("#resumeSel").innerHTML = `<option value="">— new run —</option>` + grades.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} (${r.results} results)</option>`).join("");
+  $("#runSel").innerHTML = grades.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} (${r.results} results${r.has_report ? ", has report" : ""})</option>`).join("") || `<option value="">no grading runs yet</option>`;
+  $("#resultsRun").innerHTML = grades.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} · ${r.results} results</option>`).join("");
+  fillByTaskSelectors(grades);
+  setJob(S.app.job);
+  if ($("#tab-rubrics").classList.contains("active")) renderRubricCards();
+}
+function fillChecks(sel, items, key) {
+  const prev = new Set($$(sel + " input:checked").map((i) => i.value));
+  const first = !$(sel).children.length;
+  $(sel).innerHTML = items.map((it) => `<label><input type="checkbox" value="${esc(it.v)}" ${first || prev.has(it.v) ? "checked" : ""}> ${esc(it.l)} <span class="meta">${esc(it.m)}</span></label>`).join("");
+}
+$$("[data-all]").forEach((a) => a.onclick = () => {
+  const boxes = $$(`#${a.dataset.all === "tasks" ? "taskChecks" : "studentChecks"} input`);
+  const all = boxes.every((b) => b.checked);
+  boxes.forEach((b) => (b.checked = !all));
+});
+
+async function checkHealth() {
+  try {
+    const h = await api("/api/health");
+    $("#healthDot").className = "dot " + (h.ok === true ? "ok" : h.ok === false ? "bad" : "");
+    $("#modelChip").title = h.message;
+  } catch { $("#healthDot").className = "dot bad"; }
+}
+
+// ------------------------------------------------------------------ job controls
+$$("#jobType button").forEach((b) => b.onclick = () => {
+  S.jobType = b.dataset.type;
+  $$("#jobType button").forEach((x) => x.classList.toggle("active", x === b));
+  const t = S.jobType;
+  $("#f-tasks").style.display = t === "report" ? "none" : "";
+  $("#f-students").style.display = t === "grade" ? "" : "none";
+  $("#f-resume").style.display = t === "grade" ? "" : "none";
+  $("#f-run").style.display = t === "report" ? "" : "none";
+  $("#f-llm").style.display = t === "report" ? "" : "none";
+  $("#f-force").style.display = t === "draft-rubrics" ? "" : "none";
+});
+$("#startBtn").onclick = async () => {
+  $("#startErr").textContent = "";
+  const tasks = $$("#taskChecks input:checked").map((i) => i.value);
+  const students = $$("#studentChecks input:checked").map((i) => i.value);
+  const body = { type: S.jobType };
+  if (S.jobType !== "report") {
+    if (!tasks.length) return ($("#startErr").textContent = "Choose at least one task.");
+    body.tasks = tasks;
+  }
+  if (S.jobType === "grade") {
+    if (!students.length) return ($("#startErr").textContent = "Choose at least one student.");
+    body.students = students;
+    if ($("#resumeSel").value) body.resume = $("#resumeSel").value;
+  }
+  if (S.jobType === "report") { body.run = $("#runSel").value; body.use_llm = $("#useLlm").checked; }
+  if (S.jobType === "draft-rubrics") body.force = $("#force").checked;
+  try { await api("/api/jobs", { method: "POST", body: JSON.stringify(body) }); }
+  catch (e) { $("#startErr").textContent = e.message; }
+};
+$("#cancelBtn").onclick = async () => { try { await api("/api/jobs/cancel", { method: "POST" }); } catch (e) { alert(e.message); } };
+
+function setJob(job) {
+  const prevId = S.job?.id;
+  S.job = job;
+  const running = job && job.status === "running";
+  $("#jobDot").className = "dot " + (running ? "run" : job?.status === "done" ? "ok" : job && job.status !== "running" ? "bad" : "");
+  $("#jobText").textContent = job ? `${job.type} · ${job.status}` : "idle";
+  $("#cancelBtn").style.display = running ? "" : "none";
+  $("#startBtn").disabled = !!running;
+  $("#startHint").textContent = running ? "A job is running." : "";
+  if (job && job.id !== prevId && running) { clearFeed(); $("#log").innerHTML = ""; }
+  if (job && !running && job.error) logLine("ERROR " + job.error);
+}
+
+// ------------------------------------------------------------------ live events
+let es;
+function connect() {
+  es = new EventSource("/api/events");
+  es.onopen = () => { clearFeed(); $("#log").innerHTML = ""; };
+  es.onmessage = (m) => {
+    const rec = JSON.parse(m.data);
+    if (rec.event === "job") {
+      const was = S.job?.status;
+      setJob(rec.job);
+      stepJob(rec.job);
+      if (was === "running" && rec.job && rec.job.status !== "running") {
+        loadState().then(() => { if ($("#tab-results").classList.contains("active")) loadResults(); });
+        const r = rec.job.result;
+        if (r) logLine(rec.job.type === "grade" ? `Done: ${r.results} results, ${r.flagged} need review → Results tab (${r.run_dir})`
+          : rec.job.type === "report" ? `Done: report.xlsx, review queue, audit summary and feedback in runs/${r.run_dir}`
+          : `Done: drafted ${r.drafted.join(", ") || "nothing"}${r.failed.length ? "; failed " + r.failed.join(", ") : ""} → Rubrics tab to review and approve`);
+      }
+      return;
+    }
+    if (rec.event === "progress") return logLine(rec.message);
+    addEvent(rec, $("#feed"), true);
+    flowEvent(rec);
+    stepEvent(rec);
+    if (rec.event === "graded") refreshByTaskLive(rec);
+  };
+}
+function logLine(msg) {
+  const d = document.createElement("div"); d.textContent = msg; $("#log").appendChild(d);
+  $("#log").scrollTop = $("#log").scrollHeight;
+}
+const EMPTY_FEED = $("#feed").innerHTML;
+function clearFeed() { $("#feed").innerHTML = EMPTY_FEED; delete $("#feed").dataset.lastEvent; delete $("#feed").dataset.lastKey; S.count = 0; $("#evCount").textContent = "0 events"; resetFlow(); resetSteps(); }
+$$("#feedFilter button").forEach((b) => b.onclick = () => {
+  S.filter = b.dataset.f;
+  $$("#feedFilter button").forEach((x) => x.classList.toggle("active", x === b));
+  $$("#feed .ev").forEach(applyFilter);
+});
+function applyFilter(el) {
+  const k = el.dataset.kind;
+  el.style.display = S.filter === "all" || S.filter === k ? "" : "none";
+}
+
+function time(ts) { return ts ? ts.slice(11, 19) : ""; }
+function addEvent(rec, container, live) {
+  const echo = rec.event === "agent_message" && rec.source === "user" && container.dataset.lastEvent === "agent_task";
+  container.dataset.lastEvent = rec.event;
+  const nodes = echo ? [] : renderEvent(rec);
+  if (!nodes.length) return;
+  if (container.querySelector(".empty")) container.innerHTML = "";
+  const key = `${rec.student || ""}|${rec.task_id || ""}`;
+  const lastKey = container.dataset.lastKey ?? null;
+  if (key !== lastKey && (rec.student || rec.task_id)) {
+    const g = document.createElement("div");
+    g.className = "group";
+    const task = S.tasks[rec.task_id]?.label || { feedback: "Feedback", audit_summary: "Audit summary", smoke: "Smoke test" }[rec.task_id] || rec.task_id || "";
+    g.innerHTML = `${esc(S.names[rec.student] || rec.student || "")}<span class="sub">${esc(task)}</span>`;
+    container.appendChild(g);
+  }
+  container.dataset.lastKey = key;
+  for (const n of nodes) { applyFilter(n); container.appendChild(n); }
+  if (live) {
+    S.count += 1; $("#evCount").textContent = `${S.count} events`;
+    if ($("#follow").checked) container.scrollTop = container.scrollHeight;
+  }
+}
+function el(cls, kind, html) {
+  const d = document.createElement("div"); d.className = "ev " + cls; d.dataset.kind = kind; d.innerHTML = html; return d;
+}
+function who(source, extra = "", ts = "") {
+  return `<div class="who">${esc(AGENT_NAMES[source] || source || "")}${extra}<span class="t">${esc(time(ts))}</span></div>`;
+}
+function tryJSON(s) {
+  if (typeof s !== "string") return null;
+  const m = s.match(/```(?:json)?\s*([\s\S]*?)```/); const t = m ? m[1] : s;
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(t.slice(a, b + 1)); } catch { return null; }
+}
+function scoresTable(scores, taskId) {
+  const desc = S.results?.criteria?.[taskId] || {};
+  return `<table class="scores"><tr><th>Criterion</th><th class="num">Points</th><th>Evidence</th><th>Conf.</th></tr>` +
+    scores.map((s) => `<tr><td>${esc(s.criterion_id)} ${esc(desc[s.criterion_id] || "")}<div class="hint" style="margin:2px 0 0">${esc(s.reasoning || "")}</div></td>
+      <td class="num">${fmt(s.points)} / ${fmt(s.max_points)}</td><td>${(s.evidence || []).map(esc).join("<br>")}</td><td>${esc(s.confidence || "")}</td></tr>`).join("") + `</table>`;
+}
+function criteriaTable(crit) {
+  return `<table class="scores"><tr><th>Id</th><th>Criterion</th><th class="num">Pts</th><th>Check</th></tr>` +
+    crit.map((c) => `<tr><td>${esc(c.id)}</td><td>${esc(c.description)}</td><td class="num">${fmt(c.points)}</td><td>${esc(c.check_method)}</td></tr>`).join("") + `</table>`;
+}
+function renderEvent(rec) {
+  const ts = rec.ts;
+  switch (rec.event) {
+    case "run_started":
+      return [el("sys", "outcomes", `Run <b>${esc(rec.run_id)}</b> started · model ${esc(rec.model)}`)];
+    case "submission": {
+      const s = rec.submission || {};
+      const st = s.status === "ok" ? "" : ` <span class="badge ${s.status === "missing" ? "bad" : "warn"}">${esc(s.status)}</span>`;
+      return [el("sys", "outcomes", `Submission: ${esc((s.file || "— not submitted —").split("/").slice(1).join("/") || s.file)}${s.alternates?.length ? " + " + s.alternates.length + " more" : ""}${st}`)];
+    }
+    case "agent_task":
+      return [el("user", "agents", who("user", ` → ${esc(AGENT_NAMES[rec.agent] || rec.agent)}`, ts) + `<details><summary>Prompt (${(rec.content || "").length} chars)</summary><pre class="json">${esc(rec.content)}</pre></details>`)];
+    case "agent_message": return renderAgentMessage(rec);
+    case "team_finished":
+      return [el("sys", "outcomes", `Team finished: ${esc(rec.stop_reason || "")}`)];
+    case "grade_rejected": case "rubric_draft_rejected":
+      return [el("warnc", "outcomes", who("system", ` · validator rejected attempt ${esc(rec.attempt)}`, ts) + `<div class="body">${esc(rec.error)}</div>`)];
+    case "grading_failed":
+      return [el("badc", "outcomes", who("system", " · grading failed", ts) + `<div class="body">${esc(rec.error)}</div>`)];
+    case "rubric_drafted": {
+      const r = rec.rubric || {};
+      return [el("good", "outcomes", who("rubric_designer", ` · rubric drafted (attempt ${esc(rec.attempt)})`, ts) + `<div class="body">${(r.criteria || []).length} criteria, ${fmt(r.total_points)} points — review and approve it in the Rubrics tab.</div>`)];
+    }
+    case "graded": {
+      const r = rec.result || {};
+      const pts = (r.scores || []).reduce((a, s) => a + s.points, 0), max = (r.scores || []).reduce((a, s) => a + s.max_points, 0);
+      const badge = !rec.llm_used ? `<span class="badge n">no submission</span>` : r.reviewer_approved ? `<span class="badge ok">reviewer approved</span>` : `<span class="badge bad">not approved</span>`;
+      const flags = (r.review_reasons || []).length ? `<ul style="margin:6px 0 0;padding-left:18px">${r.review_reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+      return [el(r.needs_human_review ? "warnc" : "good", "outcomes", `<div class="who">Graded: ${fmt(pts)} / ${fmt(max)} ${badge}${r.needs_human_review ? ' <span class="badge warn">needs review</span>' : ""}<span class="t">${esc(time(ts))}</span></div>${flags}`)];
+    }
+    case "feedback_written": return [el("sys", "outcomes", `Feedback written${rec.llm_used ? "" : " (no LLM)"}`)];
+    case "audit_summary_written": return [el("sys", "outcomes", `Audit summary written`)];
+    case "report_started": case "report_finished": case "job_finished":
+      return [el("sys", "outcomes", esc(rec.event.replace("_", " ")))];
+    case "model_call_started":
+      return [el("sys", "tools", `⋯ model call started (${esc(rec.messages)} messages in context) · ${esc(time(ts))}`)];
+    case "model_call_finished":
+      return [el(rec.truncated ? "warnc" : "sys", "tools", `✓ model replied in ${esc(rec.seconds)} s · ${esc(rec.output_tokens ?? "?")} tokens${rec.truncated ? " · <b>cut off at the token limit</b>" : ""} · ${esc(time(ts))}`)];
+    case "model_call_failed":
+      return [el("badc", "outcomes", who("system", " · model call failed", ts) + `<div class="body">${esc(rec.error)} (after ${esc(rec.seconds)} s)</div>`)];
+    case "smoke_result":
+      return [el(rec.ok ? "good" : "badc", "outcomes", `Smoke test ${rec.ok ? "passed" : "failed"}`)];
+    default:
+      return [el("sys", "outcomes", esc(rec.event))];
+  }
+}
+function renderAgentMessage(rec) {
+  const t = rec.message_type, src = rec.source, ts = rec.ts, c = rec.content;
+  if (t === "ToolCallRequestEvent") {
+    return (c || []).map((call) => {
+      let args = {}; try { args = JSON.parse(call.arguments); } catch {}
+      const shown = Object.entries(args).map(([k, v]) => `<span class="arg">${esc(k)}=</span>${esc(typeof v === "string" ? JSON.stringify(v) : JSON.stringify(v))}`).join(", ");
+      return el("tool", "tools", `<div class="call"><span class="arg">${esc(AGENT_NAMES[src] || src)} calls</span> <b>${esc(call.name)}</b>(${shown})</div>`);
+    });
+  }
+  if (t === "ToolCallExecutionEvent") {
+    return (c || []).map((res) => {
+      const txt = String(res.content ?? "");
+      const isErr = res.is_error || txt.startsWith('{"error"');
+      let pretty = txt; try { pretty = JSON.stringify(JSON.parse(txt), null, 1); } catch {}
+      const kb = (txt.length / 1024).toFixed(1);
+      return el("tool" + (isErr ? " badc" : ""), "tools", `<details><summary>↳ ${esc(res.name || "")} result · ${kb} KB${isErr ? " · <b>error</b>" : ""}</summary><pre class="json">${esc(pretty)}</pre></details>`);
+    });
+  }
+  if (t === "ToolCallSummaryMessage" || t === "TaskResult") return [];
+  if (t === "ThoughtEvent") {
+    return [el(src, "agents", who(src, " · thinking", ts) + `<details><summary>${(c || "").length} chars</summary><div class="body hint">${esc(c)}</div></details>`)];
+  }
+  if (src === "user") {
+    return [el("user", "agents", who("user", "", ts) + `<details><summary>Task message</summary><div class="body">${esc(c)}</div></details>`)];
+  }
+  const text = typeof c === "string" ? c : JSON.stringify(c, null, 1);
+  let extra = "";
+  const verdict = /^\s*VERDICT:\s*(APPROVED|REVISE)/i.exec(text || "");
+  if (verdict) extra = ` <span class="badge ${verdict[1].toUpperCase() === "APPROVED" ? "ok" : "warn"}">${esc(verdict[1].toUpperCase())}</span>`;
+  const j = tryJSON(text);
+  let body;
+  if (j && Array.isArray(j.scores)) body = scoresTable(j.scores, rec.task_id) + (j.summary ? `<div class="body hint">${esc(j.summary)}</div>` : "");
+  else if (j && Array.isArray(j.criteria)) body = criteriaTable(j.criteria) + ((j.notes || []).length ? `<ul>${j.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : "");
+  else if (!text || !text.trim()) body = `<div class="body"><span class="badge bad">empty reply</span></div>`;
+  else body = `<div class="body">${esc(text)}</div>`;
+  const raw = j ? `<details><summary>raw</summary><pre class="json">${esc(text)}</pre></details>` : "";
+  return [el(src, "agents", who(src, extra, ts) + body + raw)];
+}
+
+// ------------------------------------------------------------------ results
+$("#resultsRun").onchange = () => loadResults();
+$("#reloadResults").onclick = () => loadResults();
+async function loadResults() {
+  const run = $("#resultsRun").value;
+  if (!run) { $("#matrix").innerHTML = `<div class="empty">No grading run yet. Start one in the Live tab.</div>`; $("#stats").innerHTML = ""; $("#fileLinks").innerHTML = ""; return; }
+  S.results = await api(`/api/runs/${encodeURIComponent(run)}/results`);
+  renderMatrix();
+}
+function renderMatrix() {
+  const run = $("#resultsRun").value, data = S.results;
+  if (!data) return;
+  const f = data.findings;
+  const t = f?.totals || {};
+  $("#stats").innerHTML = [
+    ["Results", t.results], ["Reviewer approved", `${t.reviewer_approved ?? 0} / ${t.llm_graded ?? 0}`],
+    ["Need review", t.needs_review], ["Tool calls (G / R)", `${t.grader_tool_calls ?? 0} / ${t.reviewer_tool_calls ?? 0}`],
+    ["Evidence checked / not found", `${t.evidence_checked ?? 0} / ${t.evidence_ungrounded ?? 0}`], ["Model", data.model || "–"],
+  ].map(([k, v]) => `<div class="stat"><div class="v">${esc(v ?? 0)}</div><div class="k">${esc(k)}</div></div>`).join("");
+  const has = (p) => data.files.includes(p);
+  $("#fileLinks").innerHTML =
+    (has("report.xlsx") ? `<a class="btn small" href="/api/runs/${encodeURIComponent(run)}/file/report.xlsx">Download report.xlsx</a>` : "") +
+    (has("review_queue.md") ? `<button class="btn small" data-md="review_queue.md">Review queue</button>` : "") +
+    (has("audit_summary.md") ? `<button class="btn small" data-md="audit_summary.md">Audit summary</button>` : "") +
+    `<button class="btn small primary" id="buildReport">${has("report.xlsx") ? "Rebuild" : "Build"} report</button>`;
+  $$("[data-md]").forEach((b) => b.onclick = () => openMd(run, b.dataset.md));
+  $("#buildReport").onclick = async () => {
+    try { await api("/api/jobs", { method: "POST", body: JSON.stringify({ type: "report", run, use_llm: true }) }); showTab("live"); }
+    catch (e) { alert(e.message); }
+  };
+  const res = data.results;
+  if (!res.length) { $("#matrix").innerHTML = `<div class="empty">This run has no results yet.</div>`; return; }
+  const sev = {};
+  for (const i of f?.issues || []) {
+    const k = `${i.student}|${i.task_id}`;
+    if (i.severity === "high") sev[k] = "high"; else if (i.severity === "medium" && !sev[k]) sev[k] = "medium";
+  }
+  const students = [...new Set(res.map((r) => r.student))].sort((a, b) => (S.names[a] || a).localeCompare(S.names[b] || b));
+  const tasks = S.app.tasks;
+  const by = Object.fromEntries(res.map((r) => [`${r.student}|${r.task_id}`, r]));
+  let html = `<table class="matrix"><tr><th>Student</th>${tasks.map((t) => `<th>${esc(t.short || t.label)}<br>/${fmt(t.points)}</th>`).join("")}<th>Total</th></tr>`;
+  for (const st of students) {
+    let tot = 0, totMax = 0;
+    html += `<tr><td>${esc(S.names[st] || st)}</td>`;
+    for (const t of tasks) {
+      const r = by[`${st}|${t.id}`];
+      if (!r) { html += `<td class="na">–</td>`; continue; }
+      tot += r.points; totMax += r.max_points;
+      const p = r.max_points ? r.points / r.max_points : 0;
+      const s = sev[`${st}|${t.id}`];
+      const bg = `color-mix(in srgb, var(--ok) ${Math.round(p * 28)}%, var(--bad) ${Math.round((1 - p) * 18)}%)`;
+      const mark = r.teacher_review ? ` <span title="${r.teacher_review.decision === "approved" ? "approved by you" : "changed by you"}" style="color:var(--ok)">${r.teacher_review.decision === "approved" ? "✓" : "✎"}</span>` : "";
+      html += `<td class="cell ${s || ""}" data-k="${esc(st)}|${esc(t.id)}" style="background:color-mix(in srgb, ${bg} 40%, var(--panel))">${fmt(r.points)}${mark}${s ? '<span class="flag"></span>' : ""}</td>`;
+    }
+    html += `<td><b>${fmt(tot)}</b> / ${fmt(totMax)}</td></tr>`;
+  }
+  $("#matrix").innerHTML = html + `</table>`;
+  $$("td.cell").forEach((td) => td.onclick = () => openResult(...td.dataset.k.split("|")));
+}
+async function openResult(student, taskId, editMode = false) {
+  const run = $("#resultsRun").value;
+  const r = S.results.results.find((x) => x.student === student && x.task_id === taskId);
+  const desc = S.results.criteria[taskId] || {};
+  const issues = (S.results.findings?.issues || []).filter((i) => i.student === student && i.task_id === taskId);
+  const audit = (S.results.findings?.results || []).find((a) => a.student === student && a.task_id === taskId) || {};
+  const tr = r.teacher_review;
+  const changed = Object.fromEntries((tr?.changes || []).map((c) => [c.criterion_id, c]));
+  $("#drawerTitle").textContent = `${S.names[student] || student} · ${S.tasks[taskId]?.label || taskId}`;
+  const fbName = `feedback/${S.names[student] || student}.md`;
+  let h = `<div class="row" style="margin-bottom:10px"><b style="font-size:18px">${fmt(r.points)} / ${fmt(r.max_points)}</b><span class="hint" style="margin:0">${fmt(pct(r.points, r.max_points))}%</span>
+    ${r.model === "none" ? '<span class="badge n">no submission</span>' : r.reviewer_approved ? '<span class="badge ok">reviewer approved</span>' : '<span class="badge bad">reviewer did not approve</span>'}
+    ${reviewBadge(r)}
+    <span class="badge n">${audit.review_rounds ?? 0} round(s)</span><span class="badge n">${audit.grader_tool_calls ?? 0}+${audit.reviewer_tool_calls ?? 0} tool calls</span>
+    ${S.results.files.includes(fbName) ? `<button class="btn small" id="fbBtn">Feedback</button>` : ""}</div>`;
+  if (r.file) h += `<div class="hint" style="margin:0 0 10px">File: ${esc(r.file)} · rubric ${esc(r.rubric_hash || "")} · ${esc(r.model)}</div>`;
+
+  // ---- the teacher's decision
+  h += `<div class="crit review ${tr ? "done" : r.needs_human_review ? "todo" : ""}" id="reviewBox">`;
+  if (editMode) {
+    h += `<b>Change the points</b><div class="hint" style="margin:2px 0 8px">Set your points per criterion below and say why. The AI's points stay on record next to yours.</div>`;
+  } else if (tr) {
+    h += tr.decision === "approved"
+      ? `<b>✓ You approved the AI grade</b>`
+      : `<b>✎ You changed the grade: AI ${fmt(tr.ai_points)} → ${fmt(r.points)}</b><ul>${tr.changes.map((c) => `<li>${esc(c.criterion_id)} · ${esc(desc[c.criterion_id] || "")}: ${fmt(c.ai_points)} → <b>${fmt(c.teacher_points)}</b>${c.note ? ` — ${esc(c.note)}` : ""}</li>`).join("")}</ul>`;
+    h += `<div class="hint" style="margin:4px 0 0">${esc(new Date(tr.reviewed_at).toLocaleString())}${tr.comment ? " · " + esc(tr.comment) : ""}</div>
+      <div class="row" style="margin-top:8px"><button class="btn small" id="revEdit">Change points</button><button class="btn small" id="revUndo">Undo my decision</button></div>`;
+  } else {
+    h += r.needs_human_review
+      ? `<b>Needs your review</b><ul>${(r.review_reasons || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
+      : `<b>Your decision</b> <span class="hint" style="margin:0">optional — the agents agreed and the audit found no problem</span>`;
+    h += `<input id="revComment" placeholder="Comment (optional), e.g. checked the file myself" style="width:100%;margin-top:8px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel)">
+      <div class="row" style="margin-top:8px"><button class="btn primary small" id="revApprove">Approve AI grade (${fmt(r.points)} / ${fmt(r.max_points)})</button>
+      <button class="btn small" id="revEdit">Decline — change points</button></div>`;
+  }
+  h += `<div class="err" id="revErr"></div></div>`;
+
+  if (issues.length) h += `<div class="crit" style="background:var(--soft)"><b>Audit notes</b><ul class="issues">${issues.map((i) => `<li><span class="badge ${i.severity === "high" ? "bad" : i.severity === "medium" ? "warn" : "n"}">${esc(i.severity === "info" ? "note" : i.severity)}</span> ${esc(i.message)}</li>`).join("")}</ul></div>`;
+  if (r.summary) h += `<p>${esc(r.summary)}</p>`;
+  for (const s of r.scores) {
+    const p = s.max_points ? (s.points / s.max_points) * 100 : 0;
+    const ch = changed[s.criterion_id];
+    const pts = editMode
+      ? `<input type="number" class="revPts" data-c="${esc(s.criterion_id)}" min="0" max="${s.max_points}" step="0.5" value="${s.points}" style="width:70px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel)"> / ${fmt(s.max_points)}`
+      : `<b>${fmt(s.points)} / ${fmt(s.max_points)}</b>`;
+    h += `<div class="crit"><div class="top"><span class="d">${esc(s.criterion_id)} · ${esc(desc[s.criterion_id] || "")}</span><span class="badge n">${esc(s.confidence)}</span>${pts}</div>
+      ${ch ? `<div class="hint" style="margin:2px 0;color:var(--accent)">AI gave ${fmt(ch.ai_points)}, you set ${fmt(ch.teacher_points)}${ch.note ? ": " + esc(ch.note) : ""}</div>` : ""}
+      <div class="bar"><i style="width:${p}%;background:${p >= 99 ? "var(--ok)" : p > 0 ? "var(--warn)" : "var(--bad)"}"></i></div>
+      <div class="reason">${esc(s.reasoning)}</div><ul>${s.evidence.map((e) => `<li>${esc(e)}</li>`).join("")}</ul>
+      ${editMode ? `<input class="revNote" data-c="${esc(s.criterion_id)}" placeholder="Why (shown in the report if you change this criterion)" value="${esc(ch?.note || "")}" style="width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel)">` : ""}</div>`;
+  }
+  if (editMode) h += `<div class="crit review todo" style="position:sticky;bottom:0"><input id="revComment" placeholder="Overall comment (optional)" value="${esc(tr?.comment || "")}" style="width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel)">
+    <div class="row" style="margin-top:8px"><button class="btn primary small" id="revSave">Save my points</button><button class="btn small" id="revCancel">Cancel</button><span class="err" id="revErr2" style="margin:0"></span></div></div>`;
+  h += `<h3 style="font-size:14px;margin-top:20px">Agent trace</h3><div id="trace" style="display:flex;flex-direction:column;gap:6px"><div class="hint">Loading…</div></div>`;
+  $("#drawerBody").innerHTML = h;
+  $("#drawer").classList.add("open");
+  if ($("#fbBtn")) $("#fbBtn").onclick = () => openMd(run, fbName);
+
+  const send = async (body, errSel) => {
+    try {
+      await api(`/api/runs/${encodeURIComponent(run)}/reviews`, { method: "POST", body: JSON.stringify({ student, task_id: taskId, ...body }) });
+      S.results = await api(`/api/runs/${encodeURIComponent(run)}/results`);
+      if (btData && btData.run === run) btData = { run, ...S.results };
+      refreshResultViews();
+      openResult(student, taskId);
+    } catch (e) { $(errSel).textContent = e.message; }
+  };
+  if ($("#revApprove")) $("#revApprove").onclick = () => send({ decision: "approved", comment: $("#revComment").value }, "#revErr");
+  if ($("#revEdit")) $("#revEdit").onclick = () => openResult(student, taskId, true);
+  if ($("#revUndo")) $("#revUndo").onclick = () => send({ decision: "reset" }, "#revErr");
+  if ($("#revCancel")) $("#revCancel").onclick = () => openResult(student, taskId);
+  if ($("#revSave")) $("#revSave").onclick = () => {
+    const points = Object.fromEntries($$(".revPts").map((i) => [i.dataset.c, Number(i.value)]));
+    const notes = Object.fromEntries($$(".revNote").map((i) => [i.dataset.c, i.value]));
+    send({ decision: "changed", points, notes, comment: $("#revComment").value }, "#revErr2");
+  };
+  if (editMode) { $("#drawer .content").scrollTop = 0; return; }
+
+  const trace = await api(`/api/runs/${encodeURIComponent(run)}/trace?student=${encodeURIComponent(student)}&task=${encodeURIComponent(taskId)}`);
+  const box = $("#trace"); if (!box) return;
+  box.innerHTML = ""; delete box.dataset.lastKey;
+  for (const e of trace) addEvent(e, box, false);
+  $$(".group", box).forEach((g) => g.remove());
+}
+function reviewBadge(r) {
+  const tr = r.teacher_review;
+  if (tr) return tr.decision === "approved" ? `<span class="badge ok">✓ approved by you</span>` : `<span class="badge ok">✎ changed by you</span>`;
+  return r.needs_human_review ? `<span class="badge warn">needs your review</span>` : "";
+}
+function refreshResultViews() {
+  // After a review: redraw whichever results view is open, without refetching.
+  if ($("#tab-results").classList.contains("active")) renderMatrix();
+  if ($("#tab-bytask").classList.contains("active")) loadByTask(false);
+}
+$("#drawerClose").onclick = () => $("#drawer").classList.remove("open");
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("#drawer").classList.remove("open"); $("#modal").classList.remove("open"); } });
+
+async function openMd(run, path) {
+  const r = await fetch(`/api/runs/${encodeURIComponent(run)}/file/${path.split("/").map(encodeURIComponent).join("/")}`);
+  $("#modalBody").innerHTML = md(await r.text());
+  $("#modal").classList.add("open");
+}
+$("#modalClose").onclick = () => $("#modal").classList.remove("open");
+function md(src) {
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
+  const out = []; let list = false, table = [];
+  const flushTable = () => {
+    if (!table.length) return;
+    const rows = table.filter((r) => !/^\|\s*-/.test(r)).map((r) => r.replace(/^\||\|$/g, "").split("|"));
+    out.push(`<table>${rows.map((c, i) => `<tr>${c.map((x) => (i ? `<td>${inline(x.trim())}</td>` : `<th>${inline(x.trim())}</th>`)).join("")}</tr>`).join("")}</table>`);
+    table = [];
+  };
+  for (const line of src.split("\n")) {
+    if (line.startsWith("|")) { table.push(line); continue; } else flushTable();
+    if (/^\s*- /.test(line)) { if (!list) { out.push("<ul>"); list = true; } out.push(`<li>${inline(line.replace(/^\s*- /, ""))}</li>`); continue; }
+    if (list) { out.push("</ul>"); list = false; }
+    const h = /^(#{1,3}) (.*)/.exec(line);
+    if (h) out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`);
+    else if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  flushTable(); if (list) out.push("</ul>");
+  return out.join("\n");
+}
+
+// ------------------------------------------------------------------ agent flow diagram
+// Nodes are the agents (and the code steps between them); edges are the directions messages travel.
+// Each audit event lights up the edge it travelled along, so the diagram is driven by the same trail as the feed.
+const FLOW = {
+  nodes: {
+    designer: { x: 85, y: 45, l: "RubricDesigner", s: "drafts the rubric", c: "--designer" },
+    teacher: { x: 290, y: 45, l: "Teacher", s: "approves the rubric", c: "--ok" },
+    tools: { x: 615, y: 45, l: "Inspector tools", s: "Excel / PDF facts (code)", c: "--muted" },
+    orch: { x: 85, y: 165, l: "Orchestrator", s: "loops students × tasks", c: "--user" },
+    grader: { x: 290, y: 165, l: "Grader", s: "scores each criterion", c: "--grader" },
+    reviewer: { x: 505, y: 165, l: "Reviewer", s: "re-checks the scores", c: "--reviewer" },
+    checks: { x: 715, y: 165, l: "Validator", s: "points, evidence (code)", c: "--warn" },
+    results: { x: 715, y: 310, l: "Results", s: "results.jsonl", c: "--ok" },
+    feedback: { x: 505, y: 277, l: "FeedbackWriter", s: "student feedback", c: "--feedback" },
+    auditor: { x: 505, y: 350, l: "Auditor", s: "audit summary", c: "--auditor" },
+    report: { x: 290, y: 310, l: "Report", s: "report.xlsx (code)", c: "--accent" },
+  },
+  // [from, to, label, bend]; bend curves the line so the two directions of a pair don't overlap.
+  edges: [
+    ["orch", "designer", "task PDF", 0], ["designer", "teacher", "draft", 0], ["teacher", "grader", "approved rubric", 0, "static"],
+    ["orch", "grader", "submission", 0],
+    ["grader", "tools", "tool call", 22], ["tools", "grader", "facts", 22],
+    ["reviewer", "tools", "tool call", -22], ["tools", "reviewer", "facts", -22],
+    ["grader", "reviewer", "scores", 26], ["reviewer", "grader", "REVISE", 26],
+    ["reviewer", "checks", "APPROVED", 0], ["checks", "grader", "rejected → retry", -45],
+    ["checks", "results", "graded", 0],
+    ["results", "feedback", "", 0], ["results", "auditor", "", 0],
+    ["feedback", "report", "", 0], ["auditor", "report", "", 0],
+  ],
+};
+const FW = 140, FH = 46;
+const flowState = { counts: {}, timers: {}, active: null };
+function boxPoint(n, tx, ty) {
+  const dx = tx - n.x, dy = ty - n.y;
+  if (!dx && !dy) return [n.x, n.y];
+  const t = Math.min(dx ? (FW / 2 + 3) / Math.abs(dx) : Infinity, dy ? (FH / 2 + 3) / Math.abs(dy) : Infinity);
+  return [n.x + dx * t, n.y + dy * t];
+}
+function drawFlow() {
+  const N = FLOW.nodes;
+  const marker = (id, color) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:${color}"/></marker>`;
+  let svg = `<defs>${marker("a-idle", "var(--line)")}${marker("a-used", "var(--muted)")}${marker("a-hot", "var(--accent)")}${marker("a-warn", "var(--warn)")}</defs>`;
+  for (const [a, b, label, bend, kind] of FLOW.edges) {
+    const A = N[a], B = N[b];
+    const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, len = Math.hypot(B.x - A.x, B.y - A.y);
+    const cx = mx + (-(B.y - A.y) / len) * bend * 2, cy = my + ((B.x - A.x) / len) * bend * 2;
+    const [sx, sy] = boxPoint(A, cx, cy), [ex, ey] = boxPoint(B, cx, cy);
+    const lx = 0.25 * sx + 0.5 * cx + 0.25 * ex, ly = 0.25 * sy + 0.5 * cy + 0.25 * ey;
+    svg += `<g class="fe ${kind || ""}" id="fe-${a}-${b}"><path d="M${sx.toFixed(1)},${sy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}"/>` +
+      `<text x="${lx.toFixed(1)}" y="${(ly - 4).toFixed(1)}" text-anchor="middle">${esc(label)}</text></g>`;
+  }
+  for (const [id, n] of Object.entries(N)) {
+    svg += `<g class="fn" id="fn-${id}" transform="translate(${n.x - FW / 2},${n.y - FH / 2})">
+      <rect class="box" width="${FW}" height="${FH}" rx="9"/><rect width="5" height="${FH - 12}" x="6" y="6" rx="2.5" class="pulse" style="fill:var(${n.c})"/>
+      <text class="l" x="18" y="20">${esc(n.l)}</text><text class="s" x="18" y="36">${esc(n.s)}</text><text class="n" x="${FW - 8}" y="16" text-anchor="end"></text><text class="w" x="${FW - 8}" y="${FH - 8}" text-anchor="end"></text></g>`;
+  }
+  $("#flow").innerHTML = svg;
+}
+function resetFlow() {
+  Object.values(flowState.timers).forEach(clearTimeout);
+  Object.assign(flowState, { counts: {}, timers: {}, active: null });
+  if (!$("#flow").firstChild) return drawFlow();
+  $$("#flow .fe").forEach((g) => { g.classList.remove("used", "hot", "warn"); const base = FLOW.edges.find(([a, b]) => g.id === `fe-${a}-${b}`); $("text", g).textContent = base ? base[2] : ""; });
+  $$("#flow .fn").forEach((g) => { g.classList.remove("on"); $("text.n", g).textContent = ""; });
+  $("#flowNow").textContent = "";
+}
+function flowNode(id) {
+  if (flowState.active) $(`#fn-${flowState.active}`)?.classList.remove("on");
+  flowState.active = id;
+  const g = $(`#fn-${id}`); if (!g) return;
+  g.classList.add("on");
+  flowState.counts["n:" + id] = (flowState.counts["n:" + id] || 0) + 1;
+  $("text.n", g).textContent = "×" + flowState.counts["n:" + id];
+}
+function flowEdge(a, b, warn = false) {
+  const key = `${a}-${b}`, g = $(`#fe-${key}`); if (!g) return;
+  flowState.counts[key] = (flowState.counts[key] || 0) + 1;
+  const base = FLOW.edges.find(([x, y]) => x === a && y === b)[2];
+  $("text", g).textContent = base ? `${base} ×${flowState.counts[key]}` : "×" + flowState.counts[key];
+  g.classList.add("used", "hot"); g.classList.toggle("warn", warn);
+  clearTimeout(flowState.timers[key]);
+  flowState.timers[key] = setTimeout(() => g.classList.remove("hot", "warn"), 1800);
+  flowNode(b);
+}
+function flowEvent(rec) {
+  const name = (id) => AGENT_NAMES[id] || FLOW.nodes[id]?.l || id;
+  const ctx = [S.names[rec.student] || rec.student, S.tasks[rec.task_id]?.short || ""].filter(Boolean).join(" · ");
+  const say = (a, b, what) => { $("#flowNow").textContent = `${ctx ? ctx + " — " : ""}${name(a)} → ${name(b)}${what ? ": " + what : ""}`; };
+  const go = (a, b, what, warn) => { flowEdge(a, b, warn); say(a, b, what); };
+  const src = rec.source, t = rec.message_type;
+  switch (rec.event) {
+    case "agent_task": {
+      const to = { grader: "grader", reviewer: "reviewer", rubric_designer: "designer", auditor: "auditor", feedback_writer: "feedback" }[rec.agent];
+      if (to === "designer") go("orch", "designer", "task PDF + points");
+      else if (to === "auditor" || to === "feedback") go("results", to, "graded results");
+      else if (to === "grader") go("orch", "grader", "submission + rubric");
+      return;
+    }
+    case "agent_message": {
+      const who = { grader: "grader", reviewer: "reviewer", rubric_designer: "designer", auditor: "auditor", feedback_writer: "feedback" }[src];
+      if (!who) return;
+      if (t === "ToolCallRequestEvent") return go(who, "tools", (rec.content || []).map((c) => c.name).join(", "));
+      if (t === "ToolCallExecutionEvent") return go("tools", who, "facts returned");
+      if (t === "ToolCallSummaryMessage" || t === "ThoughtEvent") return;
+      const text = typeof rec.content === "string" ? rec.content : "";
+      if (who === "grader") return go("grader", "reviewer", "proposed scores");
+      if (who === "reviewer") {
+        const v = /^\s*VERDICT:\s*(APPROVED|REVISE)/i.exec(text);
+        return v && v[1].toUpperCase() === "APPROVED" ? go("reviewer", "checks", "approved") : go("reviewer", "grader", "revise", true);
+      }
+      if (who === "designer") return go("designer", "teacher", "rubric draft");
+      if (who === "auditor" || who === "feedback") return go(who, "report", who === "auditor" ? "audit commentary" : "feedback text");
+      return;
+    }
+    case "grade_rejected": return go("checks", "grader", "validator rejected the scores", true);
+    case "rubric_draft_rejected": flowNode("designer"); $("#flowNow").textContent = "Validator rejected the rubric draft → RubricDesigner retries"; return;
+    case "graded": {
+      const r = rec.result || {};
+      const pts = (r.scores || []).reduce((a, s) => a + s.points, 0), max = (r.scores || []).reduce((a, s) => a + s.max_points, 0);
+      return go("checks", "results", `${fmt(pts)} / ${fmt(max)}${r.needs_human_review ? " · needs review" : ""}`);
+    }
+    case "feedback_written": return go("feedback", "report", "feedback file written");
+    case "audit_summary_written": return go("auditor", "report", "audit summary written");
+    case "report_finished": flowNode("report"); $("#flowNow").textContent = "Report built"; return;
+    case "run_started": flowNode("orch"); return;
+    case "submission": {
+      const s = rec.submission || {};
+      if (s.file) return go("orch", "grader", "submission + approved rubric");
+      flowNode("orch"); $("#flowNow").textContent = `${ctx} — no file submitted: 0 points, no agents needed`; return;
+    }
+  }
+}
+drawFlow();
+
+// ------------------------------------------------------------------ "Now" panel + step log
+// A small state machine over the audit events: each event becomes one timestamped step row, and
+// after each event we know who the run is waiting for and what can happen next.
+const WHO = { orch: "Orchestrator", grader: "Grader", reviewer: "Reviewer", designer: "RubricDesigner", tools: "Inspector tools",
+  checks: "Validator", results: "Results", report: "Report", auditor: "Auditor", feedback: "FeedbackWriter", team: "Grader+Reviewer" };
+const SRC2ID = { grader: "grader", reviewer: "reviewer", rubric_designer: "designer", auditor: "auditor", feedback_writer: "feedback" };
+const NEXT_AFTER_MODEL = {
+  grader: "Grader either calls an inspector tool, or sends its proposed scores to the Reviewer",
+  reviewer: "Reviewer either calls a tool to verify a score, or answers APPROVED (→ Validator) or REVISE (→ Grader)",
+  designer: "RubricDesigner returns the rubric draft; the Validator checks that the points add up",
+  auditor: "Auditor returns its commentary for the audit summary",
+  feedback: "FeedbackWriter returns the feedback text for the student",
+};
+const R = { steps: [], pending: null, actor: null, round: 1, repair: false, total: 0, done: 0, cur: {}, startTs: null, job: null, modelOpen: null };
+const parseTs = (ts) => (ts ? new Date(ts).getTime() : Date.now());
+const dur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+function resetSteps() {
+  Object.assign(R, { steps: [], pending: null, actor: null, round: 1, repair: false, total: 0, done: 0, cur: {}, startTs: null, modelOpen: null });
+  $("#steps").innerHTML = `<div class="empty" style="padding:24px 10px">Every agent action and hand-over appears here with its timestamp.</div>`;
+  $("#stepCount").textContent = "";
+  renderNow();
+}
+function addStep(rec, from, to, action, detail = "", level = "") {
+  const ts = rec.ts, prev = R.steps[R.steps.length - 1];
+  const step = { ts, gap: prev ? parseTs(ts) - parseTs(prev.ts) : 0, student: rec.student || "", task: rec.task_id || "", from, to, action, detail, level };
+  R.steps.push(step);
+  let box = $("#steps table tbody");
+  if (!box) {
+    $("#steps").innerHTML = `<table class="steplog"><thead><tr><th>Time</th><th class="d" title="time since the previous step">+Δ</th><th>Who</th><th>What happened</th></tr></thead><tbody></tbody></table>`;
+    box = $("#steps table tbody");
+  }
+  const tr = document.createElement("tr");
+  const lastRow = box.lastElementChild;
+  const before = prev && prev.action === "Model call started" && action !== "Model call started" && step.gap < 100 && lastRow;
+  tr.className = level;
+  tr.innerHTML = `<td class="t">${esc(time(ts))}</td><td class="d">${step.gap ? "+" + (step.gap / 1000).toFixed(1) + "s" : ""}</td>` +
+    `<td class="w">${esc(WHO[from] || from)}${to ? " → " + esc(WHO[to] || to) : ""}</td><td class="x">${esc(action)}${detail ? ` <span class="det">${esc(detail)}</span>` : ""}</td>`;
+  if (before) { R.steps.splice(R.steps.length - 2, 2, step, prev); box.insertBefore(tr, lastRow); } else box.appendChild(tr);
+  $("#stepCount").textContent = `${R.steps.length} steps`;
+}
+function addHeader(rec, text) {
+  addStep(rec, "orch", "", "", "", "sub");
+  $("#steps table tbody tr:last-child").innerHTML = `<td class="t">${esc(time(rec.ts))}</td><td class="d"></td><td colspan="2">${esc(text)}</td>`;
+}
+function wait(rec, node, what, next, kind = "model", extra = {}) {
+  // Stream messages can be logged a few ms after the next model call has already started:
+  // while a model call is open, it stays the pending step.
+  if (R.modelOpen && kind !== "model") return;
+  R.pending = { node, what, next, kind, since: parseTs(rec.ts), ...extra };
+}
+function stepEvent(rec) {
+  const src = SRC2ID[rec.source], t = rec.message_type;
+  const name = (s) => S.names[s] || s || "";
+  const task = (id) => S.tasks[id]?.label || id || "";
+  switch (rec.event) {
+    case "run_started": {
+      const c = rec.config || {};
+      R.total = (c.tasks || []).length * (c.students || []).length; R.done = 0; R.startTs = parseTs(rec.ts);
+      addStep(rec, "orch", "", "Run started", `${rec.model || ""}${R.total ? ` · ${R.total} submissions to grade` : ""}${c.resumed ? " · resumed" : ""}`);
+      wait(rec, "orch", "preparing the first submission", "hands the first submission and the approved rubric to the Grader", "code");
+      break;
+    }
+    case "submission": {
+      const s = rec.submission || {};
+      R.cur = { student: rec.student, task: rec.task_id }; R.round = 1; R.repair = false; R.actor = "grader";
+      addHeader(rec, `${name(rec.student)} · ${task(rec.task_id)}${R.total ? ` — submission ${R.done + 1} of ${R.total}` : ""}`);
+      if (s.file) {
+        addStep(rec, "orch", "grader", "Submission handed over", `${s.file}${s.status !== "ok" ? ` (${s.status})` : ""}`);
+        wait(rec, "grader", "Grader is about to read the submission and the rubric", NEXT_AFTER_MODEL.grader);
+      } else {
+        addStep(rec, "orch", "results", "No file submitted", "all criteria get 0 points, no model call needed", "warn");
+        wait(rec, "orch", "recording the zero result", "moves on to the next submission", "code");
+      }
+      break;
+    }
+    case "agent_task": {
+      const id = SRC2ID[rec.agent]; if (!id || id === "grader" || id === "reviewer") break;
+      R.actor = id;
+      if (id === "designer") addHeader(rec, `Drafting rubric · ${task(rec.task_id)}`);
+      if (id === "feedback") addHeader(rec, `Feedback · ${name(rec.student)}`);
+      if (id === "auditor") addHeader(rec, "Audit summary");
+      addStep(rec, id === "designer" ? "orch" : "results", id, "Task given", id === "designer" ? "task PDF text + points" : "graded results");
+      wait(rec, id, `${WHO[id]} is about to start`, NEXT_AFTER_MODEL[id]);
+      break;
+    }
+    case "model_call_started": {
+      const id = SRC2ID[rec.agent] || R.actor || "orch";
+      R.modelOpen = { node: id };
+      addStep(rec, id, "", "Model call started", `${rec.messages} messages in context${rec.tools ? `, ${rec.tools} tools available` : ""}`);
+      R.pending = { node: id, what: `the model (${S.app?.model || "LLM"}) is writing a reply`, next: NEXT_AFTER_MODEL[id] || "", kind: "model", since: parseTs(rec.ts), timeout: rec.timeout_s };
+      break;
+    }
+    case "model_call_finished": {
+      const id = SRC2ID[rec.agent] || R.actor || "orch";
+      R.modelOpen = null;
+      const calls = rec.tool_calls || [];
+      addStep(rec, id, "", `Model replied in ${rec.seconds}s`,
+        `${rec.output_tokens ?? "?"} tokens${calls.length ? ` → wants tool: ${calls.join(", ")}` : " → text reply"}${rec.truncated ? " — CUT OFF at the token limit" : ""}`, rec.truncated ? "warn" : "");
+      wait(rec, id, "AutoGen is processing the reply", NEXT_AFTER_MODEL[id] || "", "code");
+      break;
+    }
+    case "model_call_failed":
+      R.modelOpen = null;
+      addStep(rec, SRC2ID[rec.agent] || R.actor || "orch", "", `Model call failed after ${rec.seconds}s`, rec.error, "bad");
+      break;
+    case "agent_message": {
+      if (!src) break;
+      R.actor = src;
+      if (t === "ToolCallRequestEvent") {
+        for (const c of rec.content || []) {
+          let args = {}; try { args = JSON.parse(c.arguments); } catch {}
+          const shown = Object.entries(args).filter(([k]) => k !== "file").map(([k, v]) => `${k}=${typeof v === "string" ? v : JSON.stringify(v)}`).join(", ");
+          addStep(rec, src, "tools", `calls ${c.name}`, shown);
+        }
+        wait(rec, "tools", `Inspector tool ${(rec.content || []).map((c) => c.name).join(", ")} is reading the file (code, no model)`, `the facts go back to the ${WHO[src]}`, "tool");
+      } else if (t === "ToolCallExecutionEvent") {
+        for (const r of rec.content || []) {
+          const txt = String(r.content ?? ""), err = r.is_error || txt.startsWith('{"error"');
+          addStep(rec, "tools", src, `${r.name || "tool"} result`, err ? txt.slice(0, 160) : `${(txt.length / 1024).toFixed(1)} KB of facts`, err ? "warn" : "");
+        }
+        wait(rec, src, `${WHO[src]} is about to read the facts`, NEXT_AFTER_MODEL[src] || "", "code");
+      } else if (t === "ThoughtEvent") {
+        addStep(rec, src, "", "note", String(rec.content || "").slice(0, 220));
+      } else if (t === "TextMessage") {
+        const text = typeof rec.content === "string" ? rec.content : "";
+        if (src === "grader") {
+          const j = tryJSON(text), sc = j?.scores || [];
+          const pts = sc.reduce((a, s) => a + (+s.points || 0), 0), max = sc.reduce((a, s) => a + (+s.max_points || 0), 0);
+          const to = R.repair ? "checks" : "reviewer";
+          addStep(rec, "grader", to, R.repair ? "Corrected scores" : R.round > 1 ? `Revised scores (round ${R.round})` : "Proposed scores", sc.length ? `${fmt(pts)} / ${fmt(max)} over ${sc.length} criteria` : text.slice(0, 160), sc.length ? "" : "warn");
+          R.actor = to;
+          if (to === "reviewer") wait(rec, "reviewer", "Reviewer is about to check the proposed scores", NEXT_AFTER_MODEL.reviewer, "code");
+          else wait(rec, "checks", "Validator (code) checks points ≤ max and that every criterion is scored", "result saved, or sent back to the Grader once more", "code");
+        } else if (src === "reviewer") {
+          const v = /^\s*VERDICT:\s*(APPROVED|REVISE)/i.exec(text), ok = v && v[1].toUpperCase() === "APPROVED";
+          const reason = text.replace(/^\s*VERDICT:\s*\w+\s*/i, "").slice(0, 220);
+          if (ok) {
+            addStep(rec, "reviewer", "checks", "APPROVED", reason, "good");
+            R.actor = "checks";
+            wait(rec, "checks", "Validator (code) checks points, evidence and that every criterion is scored", "the result is saved to Results, or rejected back to the Grader", "code");
+          } else {
+            addStep(rec, "reviewer", "grader", v ? "REVISE" : "reply without a verdict", reason, "warn");
+            R.round += 1; R.actor = "grader";
+            wait(rec, "grader", `Grader is about to revise its scores (round ${R.round})`, NEXT_AFTER_MODEL.grader, "code");
+          }
+        } else if (src === "designer") {
+          addStep(rec, "designer", "checks", "Rubric draft returned", `${text.length} characters`);
+          wait(rec, "checks", "Validator (code) checks the rubric's points add up", "saved as a draft for your approval, or sent back to the RubricDesigner", "code");
+        } else {
+          addStep(rec, src, "report", "Text returned", `${text.length} characters`);
+          wait(rec, "report", "writing the file", "next student / next part of the report", "code");
+        }
+      }
+      break;
+    }
+    case "team_finished": addStep(rec, "team", "", "Conversation ended", rec.stop_reason || ""); break;
+    case "grade_rejected":
+      R.repair = true; R.actor = "grader";
+      addStep(rec, "checks", "grader", `Rejected (attempt ${rec.attempt}) — Grader must fix it`, String(rec.error || "").slice(0, 220), "warn");
+      wait(rec, "grader", "Grader is about to correct its scores", "corrected scores go straight to the Validator", "code");
+      break;
+    case "graded": {
+      const r = rec.result || {};
+      const pts = (r.scores || []).reduce((a, s) => a + s.points, 0), max = (r.scores || []).reduce((a, s) => a + s.max_points, 0);
+      R.done += 1; R.actor = "orch";
+      addStep(rec, "checks", "results", "Saved", `${fmt(pts)} / ${fmt(max)} (${fmt(pct(pts, max))}%)${r.needs_human_review ? " · flagged for your review" : ""}`, r.needs_human_review ? "warn" : "good");
+      wait(rec, "orch", "picking the next submission", R.total && R.done >= R.total ? "the run finishes and writes results.json" : "hands the next submission to the Grader", "code");
+      break;
+    }
+    case "grading_failed":
+      R.done += 1; R.actor = "orch";
+      addStep(rec, "orch", "", rec.stops_run ? "Run stopped" : "Submission skipped", rec.error, "bad");
+      wait(rec, "orch", rec.stops_run ? "stopping the run" : "picking the next submission", rec.stops_run ? "resume the run from the Live tab once Ollama is healthy" : "hands the next submission to the Grader", "code");
+      break;
+    case "rubric_draft_rejected": addStep(rec, "checks", "designer", `Draft rejected (attempt ${rec.attempt})`, String(rec.error || "").slice(0, 220), "warn"); R.actor = "designer"; break;
+    case "rubric_drafted": addStep(rec, "checks", "", "Rubric saved as a draft", `${(rec.rubric?.criteria || []).length} criteria — approve it in the Rubrics tab`, "good"); break;
+    case "feedback_written": addStep(rec, "feedback", "report", "Feedback file written", rec.llm_used ? "" : "(no LLM)", "good"); break;
+    case "audit_summary_written": addStep(rec, "auditor", "report", "Audit summary written", "", "good"); break;
+    case "report_started": addStep(rec, "orch", "report", "Report started"); break;
+    case "report_finished": addStep(rec, "report", "", "report.xlsx written", "", "good"); break;
+    case "job_finished": addStep(rec, "orch", "", "Job finished", "", "good"); R.pending = null; break;
+    default: return;
+  }
+  if ($("#stepFollow").checked) $("#steps").scrollTop = $("#steps").scrollHeight;
+  renderNow();
+}
+function stepJob(job) {
+  R.job = job;
+  if (job && job.status !== "running") R.pending = null;
+  renderNow();
+}
+function renderNow() {
+  const job = R.job || S.job, running = job && job.status === "running";
+  $$("#flow .fn").forEach((g) => { g.classList.remove("wait"); $("text.w", g).textContent = ""; });
+  $("#nowClock").textContent = running && R.startTs ? `running for ${dur(Date.now() - R.startTs)}` : "";
+  if (!job && !R.steps.length) return;
+  const last = R.steps[R.steps.length - 1];
+  const lastTxt = last ? `${time(last.ts)} · ${WHO[last.from] || last.from}${last.to ? " → " + (WHO[last.to] || last.to) : ""}: ${last.action} ${last.detail}` : "–";
+  let h = `<div class="now">`;
+  h += `<div class="k">Job</div><div>${esc(job ? `${job.type} · ${job.status}` : "–")}${R.total ? ` · ${R.done} of ${R.total} submissions done<div class="progress"><i style="width:${(100 * R.done) / R.total}%"></i></div>` : ""}</div>`;
+  if (R.cur.student) h += `<div class="k">Working on</div><div>${esc(S.names[R.cur.student] || R.cur.student)} · ${esc(S.tasks[R.cur.task]?.label || R.cur.task)}${R.round > 1 ? ` · review round ${R.round}` : ""}</div>`;
+  let alert = "";
+  if (running && R.pending) {
+    const p = R.pending, waited = Date.now() - p.since;
+    h += `<div class="k">Pending</div><div><span class="who">${esc(WHO[p.node] || p.node)}</span> — ${esc(p.what)} <span class="badge ${waited > 120000 ? "warn" : "n"} wait">waiting ${dur(waited)}</span><div class="hint" style="margin:2px 0 0">since ${esc(new Date(p.since).toLocaleTimeString())} · ${p.kind === "model" ? "LLM call" : p.kind === "tool" ? "Python tool" : "Python code"}</div></div>`;
+    h += `<div class="k">Next</div><div>${esc(p.next || "–")}</div>`;
+    const g = $(`#fn-${p.node}`);
+    if (g) { g.classList.add("wait"); $("text.w", g).textContent = `⏳ ${dur(waited)}`; }
+    if (p.kind === "model" && waited > 120000)
+      alert = `<div class="now-alert ${waited > (p.timeout || 300) * 1000 * 0.8 ? "bad" : "warn"}">This model call is taking unusually long (they normally take 2–60 s). ${p.timeout ? `At ${p.timeout} s it is stopped automatically and the run halts so it can be resumed.` : ""} If Ollama is stuck: Cancel job, quit and reopen Ollama, then start the run again with “Continue an earlier run”.</div>`;
+    else if (p.kind !== "model" && waited > 60000)
+      alert = `<div class="now-alert warn">No new step for ${dur(waited)} although nothing should take this long here. The server may be stuck — check the Progress panel for errors.</div>`;
+  } else if (job && !running) {
+    h += `<div class="k">Pending</div><div>Nothing — the job is ${esc(job.status)}.${job.error ? ` <span style="color:var(--bad)">${esc(job.error)}</span>` : ""}</div>`;
+  }
+  h += `<div class="k">Last step</div><div class="hint" style="margin:0">${esc(lastTxt)}</div></div>` + alert;
+  $("#nowBody").innerHTML = h;
+}
+setInterval(renderNow, 1000);
+$("#stepCsv").onclick = () => {
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = [["time", "seconds_since_previous", "student", "task", "from", "to", "action", "detail", "level"]]
+    .concat(R.steps.filter((s) => s.level !== "sub").map((s) => [s.ts, (s.gap / 1000).toFixed(1), s.student, s.task, WHO[s.from] || s.from, WHO[s.to] || s.to, s.action, s.detail, s.level]));
+  const blob = new Blob(["﻿" + rows.map((r) => r.map(q).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `step-log-${(R.job?.id || "job")}.csv`; a.click();
+};
+
+// ------------------------------------------------------------------ results by task
+let btData = null, btTimer = null;
+function fillByTaskSelectors(grades) {
+  const keepRun = $("#btRun").value, keepTask = $("#btTask").value;
+  $("#btTask").innerHTML = S.app.tasks.map((t) => `<option value="${esc(t.id)}">${esc(t.label)} · ${fmt(t.points)} pts</option>`).join("");
+  $("#btRun").innerHTML = grades.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} · ${r.results} results</option>`).join("") || `<option value="">no grading runs yet</option>`;
+  if (keepTask) $("#btTask").value = keepTask;
+  if (keepRun && grades.some((r) => r.name === keepRun)) $("#btRun").value = keepRun;
+}
+["#btTask", "#btRun", "#btSort"].forEach((s) => ($(s).onchange = () => loadByTask(s !== "#btSort")));
+$("#btReload").onclick = () => loadByTask(true);
+$("#btGrade").onclick = async () => {
+  $("#btErr").textContent = "";
+  const task = $("#btTask").value;
+  try {
+    await api("/api/jobs", { method: "POST", body: JSON.stringify({ type: "grade", tasks: [task], students: S.app.students.map((s) => s.folder) }) });
+    showTab("live");
+  } catch (e) { $("#btErr").textContent = e.message; }
+};
+function refreshByTaskLive(rec) {
+  // While grading runs, keep the By-task view current: switch to the run being written and re-read it.
+  if (!$("#tab-bytask").classList.contains("active")) return;
+  clearTimeout(btTimer);
+  btTimer = setTimeout(async () => {
+    await loadState();
+    if (rec.run_dir) $("#btRun").value = rec.run_dir;
+    if (rec.task_id) $("#btTask").value = rec.task_id;
+    loadByTask(true);
+  }, 600);
+}
+const pct = (p, m) => (m ? Math.round((p / m) * 1000) / 10 : 0);
+async function loadByTask(refetch = true) {
+  const run = $("#btRun").value, taskId = $("#btTask").value, task = S.tasks[taskId];
+  const rubricOk = (S.app.rubrics.find((r) => r.task_id === taskId)?.status || "").startsWith("approved");
+  $("#btGrade").title = rubricOk ? "" : "Approve this task's rubric first (Rubrics tab).";
+  if (!run) { $("#btStats").innerHTML = $("#btCrit").innerHTML = ""; $("#btBody").innerHTML = `<div class="empty">No grading run yet. Press “Grade all students on this task” to start one.</div>`; return; }
+  if (refetch || !btData || btData.run !== run) btData = { run, ...(await api(`/api/runs/${encodeURIComponent(run)}/results`)) };
+  const rows = btData.results.filter((r) => r.task_id === taskId);
+  if (!rows.length) { $("#btStats").innerHTML = $("#btCrit").innerHTML = ""; $("#btBody").innerHTML = `<div class="empty">No results for ${esc(task?.label || taskId)} in this run yet.</div>`; return; }
+  const desc = btData.criteria[taskId] || {};
+  const graded = rows.filter((r) => r.model !== "none");
+  const ps = rows.map((r) => pct(r.points, r.max_points));
+  const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  $("#btStats").innerHTML = [
+    ["Students", `${rows.length}${graded.length < rows.length ? ` (${rows.length - graded.length} not submitted)` : ""}`],
+    ["Average", `${fmt(Math.round(avg(rows.map((r) => r.points)) * 100) / 100)} / ${fmt(task?.points)}`],
+    ["Average %", `${fmt(Math.round(avg(ps) * 10) / 10)}%`],
+    ["Highest / lowest", `${fmt(Math.max(...ps))}% / ${fmt(Math.min(...ps))}%`],
+    ["Need your review", rows.filter((r) => r.needs_human_review).length],
+    ["Reviewed by you", rows.filter((r) => r.teacher_review).length],
+  ].map(([k, v]) => `<div class="stat"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`).join("");
+  // Per-criterion class view: where did the group lose points?
+  const ids = [...new Set(rows.flatMap((r) => r.scores.map((s) => s.criterion_id)))];
+  const crit = ids.map((id) => {
+    const sc = graded.map((r) => r.scores.find((s) => s.criterion_id === id)).filter(Boolean);
+    const max = sc[0]?.max_points ?? rows[0].scores.find((s) => s.criterion_id === id)?.max_points ?? 0;
+    return { id, max, avg: avg(sc.map((s) => s.points)), full: sc.filter((s) => s.points >= s.max_points).length, n: sc.length };
+  });
+  $("#btCrit").innerHTML = `<details class="panel" ${ids.length <= 12 ? "open" : ""}><summary><b>By criterion</b> — class average and how many got full marks (submitted files only)</summary>
+    <div style="overflow-x:auto"><table class="scores"><tr><th>Criterion</th><th class="num">Max</th><th class="num">Average</th><th class="num">Avg %</th><th class="num">Full marks</th></tr>
+    ${crit.map((c) => `<tr><td>${esc(c.id)} · ${esc(desc[c.id] || "")}</td><td class="num">${fmt(c.max)}</td><td class="num">${fmt(Math.round(c.avg * 100) / 100)}</td>
+      <td class="num">${fmt(pct(c.avg, c.max))}%</td><td class="num">${c.full} / ${c.n}</td></tr>`).join("")}</table></div></details>`;
+  const byName = (a, b) => (S.names[a.student] || a.student).localeCompare(S.names[b.student] || b.student);
+  const mode = $("#btSort").value;
+  const sorted = [...rows].sort(mode === "score" ? (a, b) => pct(b.points, b.max_points) - pct(a.points, a.max_points)
+    : mode === "review" ? (a, b) => (b.needs_human_review - a.needs_human_review) || (!!a.teacher_review - !!b.teacher_review) || byName(a, b)
+    : byName);
+  $("#btBody").innerHTML = `<div class="st-cards">${sorted.map((r) => studentCard(r, desc)).join("")}</div>`;
+  $$("#btBody [data-open]").forEach((b) => (b.onclick = () => {
+    $("#resultsRun").value = run; S.results = btData; openResult(b.dataset.open, taskId);
+  }));
+}
+function studentCard(r, desc) {
+  const p = pct(r.points, r.max_points);
+  const color = p >= 85 ? "var(--ok)" : p >= 50 ? "var(--warn)" : "var(--bad)";
+  const label = (s) => `${esc(s.criterion_id)} · ${esc(desc[s.criterion_id] || "")}`;
+  const right = r.scores.filter((s) => s.points >= s.max_points);
+  const wrong = r.scores.filter((s) => s.points < s.max_points);
+  const none = r.model === "none";
+  let h = `<div class="st"><div class="top"><span class="name">${esc(S.names[r.student] || r.student)}</span>
+    <span class="score">${fmt(r.points)} / ${fmt(r.max_points)}</span><span class="pct">${fmt(p)}%</span></div>
+    <div class="bar"><i style="width:${p}%;background:${color}"></i></div><div class="row" style="gap:6px">`;
+  if (none) h += `<span class="badge n">not submitted</span>`;
+  else h += r.reviewer_approved ? `<span class="badge ok">reviewer approved</span>` : `<span class="badge bad">reviewer did not approve</span>`;
+  h += reviewBadge(r);
+  const todo = r.needs_human_review && !r.teacher_review;
+  h += `<span style="flex:1"></span><button class="btn small ${todo ? "primary" : ""}" data-open="${esc(r.student)}">${todo ? "Review now" : "Details & review"}</button></div>`;
+  if (todo) h += `<div class="hint" style="margin:6px 0 0;color:var(--warn)">Why: ${esc((r.review_reasons || []).join("; "))}</div>`;
+  if (r.teacher_review?.decision === "changed") h += `<div class="hint" style="margin:6px 0 0">You changed it: AI ${fmt(r.teacher_review.ai_points)} → ${fmt(r.points)}${r.teacher_review.comment ? " · " + esc(r.teacher_review.comment) : ""}</div>`;
+  if (none) return h + `<div class="summary">Файлът не е предаден.</div></div>`;
+  if (right.length) h += `<h4 class="ok">What was right (${right.length})</h4><ul>${right.map((s) => `<li>${label(s)} <b>${fmt(s.points)}/${fmt(s.max_points)}</b></li>`).join("")}</ul>`;
+  if (wrong.length) h += `<h4 class="bad">What was wrong or incomplete (${wrong.length})</h4><ul>${wrong.map((s) => `<li>${label(s)} <b>${fmt(s.points)}/${fmt(s.max_points)}</b><span class="why">${esc(s.reasoning)}</span></li>`).join("")}</ul>`;
+  if (r.summary) h += `<div class="summary">${esc(r.summary)}</div>`;
+  return h + `</div>`;
+}
+
+// ------------------------------------------------------------------ rubrics
+let selRubric = null;
+function renderRubricCards() {
+  if (!S.app) return;
+  const st = Object.fromEntries(S.app.rubrics.map((r) => [r.task_id, r.status]));
+  $("#rubricCards").innerHTML = S.app.tasks.map((t) => {
+    const s = st[t.id] || "missing";
+    const cls = s.startsWith("approved") ? "ok" : s === "missing" ? "n" : s.startsWith("INVALID") || s.startsWith("EDITED") ? "bad" : "warn";
+    return `<div class="card ${selRubric === t.id ? "sel" : ""}" data-t="${esc(t.id)}"><div class="t">${esc(t.label)}</div><div class="s">${fmt(t.points)} points</div><div style="margin-top:8px"><span class="badge ${cls}">${esc(s)}</span></div></div>`;
+  }).join("");
+  $$("#rubricCards .card").forEach((c) => c.onclick = () => showRubric(c.dataset.t));
+}
+function openFirstRubric() {
+  // Show a draft straight away: the first one still waiting for approval, else the first available.
+  if (!S.app || selRubric) return;
+  const have = S.app.rubrics.filter((r) => r.status !== "missing");
+  const pick = have.find((r) => !r.status.startsWith("approved")) || have[0];
+  if (pick) showRubric(pick.task_id, false);
+}
+async function showRubric(id, scroll = true) {
+  selRubric = id; renderRubricCards();
+  try {
+    const { rubric: r, status, path } = await api(`/api/rubrics/${encodeURIComponent(id)}`);
+    const canApprove = !status.startsWith("approved");
+    // Inline confirmation: native confirm() popups are blocked in some embedded browsers.
+    $("#rubricView").innerHTML = `<div class="row"><b style="font-size:15px">${esc(r.label)}</b><span class="badge ${canApprove ? "warn" : "ok"}">${esc(status)}</span><span style="flex:1"></span>
+      ${canApprove ? `<button class="btn primary" id="approveBtn">Approve for grading</button>` : ""}</div>
+      <div id="approveBox" class="panel" style="display:none;margin-top:10px;border-color:var(--warn)">
+        <div>Approve the rubric for <b>${esc(r.label)}</b>? You confirm, as the teacher, that these ${r.criteria.length} criteria and their points (total ${fmt(r.total_points)}) are correct. Grading will use exactly this version; editing the file later voids the approval.</div>
+        <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary" id="approveYes">Yes, approve</button><button class="btn" id="approveNo">Cancel</button><span id="approveErr" style="color:var(--bad)"></span></div>
+      </div>
+      <div class="hint">Drafted by ${esc(r.drafted_by || "teacher")} · edit the file to change it: <code>${esc(path)}</code></div>
+      <table class="scores" style="margin-top:12px"><tr><th>Id</th><th>Criterion</th><th class="num">Pts</th><th>How it is checked</th><th>Partial credit</th></tr>
+      ${r.criteria.map((c) => `<tr><td>${esc(c.id)}</td><td>${esc(c.description)}<div class="hint" style="margin:2px 0 0">${(c.evidence_needed || []).map(esc).join("; ")}</div></td><td class="num">${fmt(c.points)}</td><td>${esc(c.check_method)}</td><td>${esc(c.partial_credit || "")}</td></tr>`).join("")}</table>
+      ${(r.notes || []).length ? `<h3 style="font-size:13px;margin-top:16px">Notes</h3><ul>${r.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}`;
+    if ($("#approveBtn")) {
+      $("#approveBtn").onclick = () => { $("#approveBox").style.display = ""; $("#approveBtn").disabled = true; $("#approveBox").scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+      $("#approveNo").onclick = () => { $("#approveBox").style.display = "none"; $("#approveBtn").disabled = false; };
+      $("#approveYes").onclick = async () => {
+        $("#approveYes").disabled = true;
+        try { await api(`/api/rubrics/${encodeURIComponent(id)}/approve`, { method: "POST" }); await loadState(); showRubric(id, false); }
+        catch (e) { $("#approveErr").textContent = e.message; $("#approveYes").disabled = false; }
+      };
+    }
+    if (scroll) $("#rubricView").scrollIntoView({ block: "start", behavior: "smooth" });
+  } catch (e) {
+    $("#rubricView").innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+  }
+}
+
+// ------------------------------------------------------------------ submissions
+async function loadSubs() {
+  const { submissions } = await api("/api/submissions");
+  const icon = { ok: '<span class="badge ok">ok</span>', ambiguous: '<span class="badge warn">ambiguous</span>', missing: '<span class="badge bad">missing</span>', format_mismatch: '<span class="badge warn">format</span>' };
+  $("#subsTable").innerHTML = `<tr><th>Student</th><th>Task</th><th>Status</th><th>File</th><th>Note</th></tr>` +
+    submissions.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(S.tasks[s.task_id]?.label || s.task_id)}</td><td>${icon[s.status] || esc(s.status)}</td>
+      <td>${esc(s.file ? s.file.split("/").slice(1).join("/") : "—")}${(s.alternates || []).map((a) => `<br><span class="hint">+ ${esc(a.split("/").slice(1).join("/"))}</span>`).join("")}</td><td class="hint">${esc(s.note || "")}</td></tr>`).join("");
+}
+
+// ------------------------------------------------------------------ boot
+loadState().then(() => { connect(); checkHealth(); setInterval(checkHealth, 20000); });
+</script>
+</body>
+</html>

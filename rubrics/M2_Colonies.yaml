@@ -1,0 +1,87 @@
+# Rubric for М2 – Colonies (10 points)
+# Drafted by qwen3.5:9b on 2026-11-27 11:04. Status: DRAFT, not approved.
+#
+# Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 10.
+# Then approve it:   .venv/bin/python main.py approve M2_Colonies
+# Editing an approved rubric voids the approval until you approve it again.
+task_id: M2_Colonies
+label: М2 – Colonies
+total_points: 10.0
+approved: false
+approved_at: null
+approved_hash: null
+drafted_by: qwen3.5:9b
+drafted_at: '2026-11-27T11:04:54.576021'
+source: Page 3 (File 2 instructions)
+notes:
+- Правилното подравняване е редът Vermont да получи 8 / 2600 / 140 / 2 и всички следващи редове да се изместят нагоре
+  в колони E–H.
+- AutoFit за B–H се признава, когато ширините са различни от стандартните (13) и от ширините, останали от импорт
+  през Numbers.
+- Corrected by Claude on 2026-11-27 against the task PDF and the manual grading scheme; review before approving.
+criteria:
+- id: c1
+  description: Save the CSV as an Excel workbook (.xlsx) named Colonies_<name>.
+  points: 1.0
+  check_method: Detected format is xlsx (not csv) and the file name starts with 'Colonies_' followed by the student's
+    name.
+  evidence_needed:
+  - Detected file format
+  - Submitted file name
+  partial_credit: null
+- id: c2
+  description: Insert two rows at the beginning of the worksheet.
+  points: 1.0
+  check_method: The original header row of the CSV is now in row 3 (rows 1–2 were inserted above it).
+  evidence_needed:
+  - Cell contents of rows 1–3 (sheet_preview)
+  partial_credit: null
+- id: c3
+  description: Enter the text 'April to June Statistics' in cell A1.
+  points: 1.0
+  check_method: A1 contains the text 'April to June Statistics' (case and spacing may differ slightly).
+  evidence_needed:
+  - A1 value
+  partial_credit: null
+- id: c4
+  description: Zoom the workbook to 120%.
+  points: 1.0
+  check_method: workbook_overview reports zoom = 120 with zoom_set_explicitly = true for the sheet.
+  evidence_needed:
+  - Sheet zoom and zoom_set_explicitly
+  partial_credit: null
+- id: c5
+  description: Rename the worksheet to Colonies_Apr_to_June.
+  points: 1.0
+  check_method: The sheet name is exactly 'Colonies_Apr_to_June'.
+  evidence_needed:
+  - Sheet names
+  partial_credit: null
+- id: c6
+  description: 'Column widths: column A = 20 (145 pixels); columns B–H AutoFit.'
+  points: 2.0
+  check_method: 'column_widths: A is about 20 characters wide (19.5–21.5); B–H have widths that differ from the
+    default (13) and from leftover Numbers-import widths.'
+  evidence_needed:
+  - Width of column A
+  - Widths of columns B–H
+  partial_credit: 1 point for column A, 1 point for B–H AutoFit.
+- id: c7
+  description: Move the data from column K to column A, beneath the table, with three empty rows between.
+  points: 2.0
+  check_method: Column K is empty; its former content is in column A below the last table row, separated from the
+    table by exactly three empty rows.
+  evidence_needed:
+  - Contents of column K
+  - Last table row and first row of the moved data in column A
+  - The empty rows between them
+  partial_credit: 1 point if the data is moved below the table into column A but the gap is not exactly three empty
+    rows.
+- id: c8
+  description: Fix the misaligned data (Virginia/Vermont rows).
+  points: 1.0
+  check_method: The Vermont row has 8 / 2600 / 140 / 2 and the following rows are shifted up in columns E–H so every
+    value lines up with its state.
+  evidence_needed:
+  - Values of the Vermont and Virginia rows in columns A–H
+  partial_credit: null

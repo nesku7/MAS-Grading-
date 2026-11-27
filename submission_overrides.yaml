@@ -1,0 +1,7 @@
+# Manual fixes for the submission matcher, applied after automatic matching.
+# Format:
+#   <StudentFolder>:
+#     <task_id>: <filename inside the student folder>   # force this file
+#     <task_id>: null                                    # treat as not submitted
+# Run `python main.py match` to see what the matcher decided and which cases are ambiguous.
+{}

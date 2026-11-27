@@ -1,0 +1,76 @@
+# Rubric for М1 – Cornerstone_Starter (PDF) (9 points)
+# Drafted by qwen3.5:9b on 2026-11-27 11:01. Status: approved 2026-11-27 11:15.
+#
+# Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 9.
+# Then approve it:   .venv/bin/python main.py approve M1_Cornerstone_Starter
+# Editing an approved rubric voids the approval until you approve it again.
+task_id: M1_Cornerstone_Starter
+label: М1 – Cornerstone_Starter (PDF)
+total_points: 9.0
+approved: true
+approved_at: '2026-11-27T11:15:40.356566'
+approved_hash: ddd694e7b5cdb368
+drafted_by: qwen3.5:9b
+drafted_at: '2026-11-27T11:01:33.975277'
+source: Module1.pdf pages 2-4
+notes:
+- Task c7 requires the student to submit a PDF file, not the .xlsx file. The rubric checks if the submitted artifact
+  is a PDF with the correct naming convention.
+- The OCR text shows garbled values (e.g., '159,863' vs '12'), but the solution image clearly indicates the expected
+  value for Summary!A2 is 159,863.
+criteria:
+- id: c1
+  description: 'AutoFill: Въведете Qtr1 в клетка B1 на листа Produce.'
+  points: 1.0
+  check_method: Produce!B1 value == "Qtr1"
+  evidence_needed:
+  - Produce!B1 value
+  partial_credit: 'null'
+- id: c2
+  description: 'AutoFill: Използвайте AutoFill, за да запълните четирите quarters на годината до клетка E1.'
+  points: 1.0
+  check_method: Produce!B1:E1 values are "Qtr1", "Qtr2", "Qtr3", "Qtr4" respectively
+  evidence_needed:
+  - Produce!B1 value
+  - Produce!C1 value
+  - Produce!D1 value
+  - Produce!E1 value
+  partial_credit: 'null'
+- id: c3
+  description: 'Edit cell contents: Променете съдържанието на клетка E7 на стойността 6694.'
+  points: 1.0
+  check_method: Produce!E7 value == 6694
+  evidence_needed:
+  - Produce!E7 value
+  partial_credit: 'null'
+- id: c4
+  description: 'Locate named cell: Намерете именената клетка Total.'
+  points: 1.0
+  check_method: Defined name "Total" exists and refers to Produce!F$18 (or equivalent range containing the total)
+  evidence_needed:
+  - Defined names list
+  partial_credit: 'null'
+- id: c5
+  description: 'Locate named cell: Въведете съдържанието на именената клетка Total в клетка A2 на листа Summary.'
+  points: 1.0
+  check_method: Summary!A2 value == 159863
+  evidence_needed:
+  - Summary!A2 value
+  partial_credit: 'null'
+- id: c6
+  description: 'Find & Replace: Намерете и заменете всички клетки с шрифт Arial на шрифт Cambria в целия работен
+    файл.'
+  points: 2.0
+  check_method: No cells in the workbook use font "Arial"; all text uses font "Cambria"
+  evidence_needed:
+  - Font of all cells in all sheets
+  partial_credit: 'null'
+- id: c7
+  description: 'Save as PDF: Експортирайте целия работен файл като PDF с име Cornerstone_Mod1_Име.'
+  points: 2.0
+  check_method: The submitted file is a PDF with filename starting with "Cornerstone_Mod1_" and containing the workbook
+    data
+  evidence_needed:
+  - File extension
+  - Filename prefix
+  partial_credit: 'null'

@@ -1,0 +1,13 @@
+autogen-agentchat>=0.7,<0.8
+autogen-ext[ollama,openai]>=0.7,<0.8
+openpyxl>=3.1
+pymupdf>=1.24
+xlrd>=2.0
+ocrmac>=1.0
+rapidfuzz>=3.0
+pydantic>=2.6
+pyyaml>=6.0
+python-dotenv>=1.0
+pytest>=8.0
+fastapi>=0.110
+uvicorn>=0.29
