@@ -4,6 +4,9 @@ Grades the ITS 2026 Excel cornerstone tasks from `../_originals_backup` (the unt
 Python tools extract facts from the files; LLM agents only judge those facts against an approved rubric;
 every step goes to `runs/<timestamp>/audit.jsonl`.
 
+**How it works:** [docs/architecture.md](docs/architecture.md) has the agent schema (5 LLM agents and their roles,
+how they communicate) and explains memory, the loop limits and token use.
+
 ## Setup
 ```bash
 cd autograder
