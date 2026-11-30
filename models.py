@@ -9,7 +9,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 # ---------- Rubric (drafted by RubricDesigner, approved by the teacher) ----------
@@ -102,6 +102,11 @@ class CriterionScore(BaseModel):
     evidence: list[str] = Field(description="Concrete facts from tool output, e.g. \"Summary!A2 = 'Total' (text)\"")
     reasoning: str = Field(description="Why these evidence items lead to this score")
     confidence: Literal["high", "medium", "low"] = "high"
+
+    @field_validator("evidence", mode="before")
+    @classmethod
+    def _one_fact_as_list(cls, v):
+        return [v] if isinstance(v, str) else v  # small models sometimes write a single fact as a plain string
 
     @model_validator(mode="after")
     def _within_max(self) -> "CriterionScore":

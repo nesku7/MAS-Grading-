@@ -68,7 +68,7 @@ def test_reviewer_catches_wrong_score_and_grader_fixes_it(tmp_cfg, approved, fx)
     assert result.points == 8 and result.max_points == 9
     assert result.reviewer_approved and result.review_rounds == 2 and not result.needs_human_review
     assert result.rubric_hash == approved.approved_hash and FILE in result.files_sha256
-    assert precedent_lines(result)[0].startswith(f"{A} [c1] 1/2")
+    assert precedent_lines(result)[0].startswith(f"{A} [c1] 1/2 (partial)")
 
     ev = events(run_dir / "audit.jsonl")
     types = [e.get("message_type") for e in ev if e["event"] == "agent_message"]

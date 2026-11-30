@@ -90,17 +90,54 @@ def pdf_text(file: str, pages: str | None = None, ocr: bool = True) -> dict[str,
     return {"file": file, "pages": out, "ocr_used": used_ocr, "truncated": truncated}
 
 
+_NUMBER = re.compile(r"^\s*-?\d[\d\s,.  ]*\s*$")
+_SEP = r"[ ,.'  ]?"
+
+
+def _number_pattern(text: str) -> re.Pattern | None:
+    """For a numeric needle, a pattern that matches the same number however it is printed:
+    6694 -> 6694, 6,694, 6 694, 6.694, 6,694.00 (thousands separators and trailing zero decimals)."""
+    if not _NUMBER.match(text):
+        return None
+    s = re.sub(r"[\s  ']", "", text.strip())
+    # decide whether a final [.,]dd is a decimal part (e.g. "6694.00", "6694,5") or a thousands group ("6,694")
+    m = re.match(r"^(-?[\d.,]*?)([.,](\d{1,2}))?$", s)
+    int_part, dec = (m.group(1), m.group(3)) if m and m.group(3) else (s, None)
+    digits = re.sub(r"[.,]", "", int_part)
+    if not digits.lstrip("-").isdigit():
+        return None
+    sign, digits = ("-", digits[1:]) if digits.startswith("-") else ("", digits)
+    groups = []
+    while digits:
+        groups.insert(0, digits[-3:])
+        digits = digits[:-3]
+    body = re.escape(sign) + _SEP.join(groups)
+    dec_pat = rf"[.,]{dec}0*" if dec and dec.strip("0") else r"(?:[.,]0+)?"
+    return re.compile(rf"(?<![\d.,]){body}{dec_pat}(?![\d]|[.,]\d)")
+
+
 def pdf_find_text(file: str, text: str, match_case: bool = False) -> dict[str, Any]:
-    """Count occurrences of a text per page (text layer only)."""
+    """Count occurrences of a text per page (text layer only). A number also matches when the PDF prints it
+    with thousands separators or decimals (6694 finds 6,694 / 6 694 / 6,694.00); the forms found are listed."""
     doc = _open(file)
     needle = text if match_case else text.lower()
-    per_page = {}
+    num = _number_pattern(text)
+    per_page, forms = {}, set()
     for i, page in enumerate(doc):
         hay = page.get_text()
-        n = (hay if match_case else hay.lower()).count(needle)
+        if num:
+            found = num.findall(hay)
+            hits = num.finditer(hay)
+            forms.update(h.group(0) for h in hits)
+            n = len(found)
+        else:
+            n = (hay if match_case else hay.lower()).count(needle)
         if n:
             per_page[i + 1] = n
-    return {"file": file, "text": text, "occurrences": sum(per_page.values()), "by_page": per_page}
+    out = {"file": file, "text": text, "occurrences": sum(per_page.values()), "by_page": per_page}
+    if num:
+        out["matched_as_number"] = sorted(forms)
+    return out
 
 
 @lru_cache(maxsize=256)

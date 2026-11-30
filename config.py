@@ -59,10 +59,20 @@ class Paths(BaseModel):
     reference_report: Path | None = None
 
 
+class AutorunConfig(BaseModel):
+    """Grade new or re-submitted files on their own (see autorun.py). Off unless config.yaml turns it on."""
+    enabled: bool = False
+    poll_seconds: int = 60
+    settle_minutes: float = 5
+    notify: bool = True
+    run_name: str = "grade-auto"
+
+
 class Config(BaseModel):
     llm: LLMConfig
     paths: Paths
     language: str = "bg"
+    autorun: AutorunConfig = Field(default_factory=AutorunConfig)
     tasks: list[TaskSpec]
 
     def task(self, task_id: str) -> TaskSpec:

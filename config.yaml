@@ -15,6 +15,8 @@ llm:
       think: false               # thinking replies land in a field AutoGen drops -> empty answers
       max_tokens: 6144           # caps a reply; small models can loop until the context is full (looks like a hang)
       request_timeout_s: 300     # stop waiting for one model call; the run stops with a "resume" hint (server likely stuck)
+      num_ctx: 24576             # fixed context window (largest prompt so far ~10k + reply); otherwise Ollama chooses one
+      keep_alive: 30m            # keep the model loaded between calls and runs (default unloads after 5 idle min)
     anthropic:                   # needs ANTHROPIC_API_KEY (separate from a Claude subscription)
       model: claude-sonnet-5-5
     gemini:                      # needs GEMINI_API_KEY
@@ -30,6 +32,15 @@ paths:
   overrides: submission_overrides.yaml
   students: students.yaml            # folder -> full name for reports
   reference_report: ../Финален_доклад_оценки.xlsx   # earlier manual grades, used by `calibrate`
+
+# Automatic grading: the web UI server (python main.py serve) checks the submissions folder and grades new or
+# re-submitted files with APPROVED rubrics only, then waits for your review (no report, no feedback).
+autorun:
+  enabled: true
+  poll_seconds: 60          # how often to look for new files
+  settle_minutes: 5         # a file must be unchanged this long (no half-copied files)
+  notify: true              # macOS notification when an automatic run finishes
+  run_name: grade-auto      # all automatic results go into runs/grade-auto (one place to review and report)
 
 # Language for criterion names, feedback and the report (bg = Bulgarian).
 language: bg

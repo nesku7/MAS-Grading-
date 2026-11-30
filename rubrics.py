@@ -13,7 +13,7 @@ from pathlib import Path
 import yaml
 
 from config import Config
-from models import Rubric
+from models import Criterion, Rubric
 
 HEADER = """# Rubric for {label} ({total:g} points)
 # Drafted by {drafted_by} on {drafted_at}. Status: {status}.
@@ -76,6 +76,50 @@ def load_rubric(cfg: Config, task_id: str, *, require_approved: bool = True) -> 
         if rubric.approved_hash != rubric.content_hash():
             raise RubricNotApproved(f"{task_id}: rubric was edited after approval; re-run: python main.py approve {task_id}")
     return rubric
+
+
+def edit_rubric(cfg: Config, task_id: str, criteria: list[dict], notes: list[str]) -> tuple[Rubric, list[str]]:
+    """The teacher's edit of criteria and notes. Saved as a DRAFT: an edit always needs a new approval.
+
+    Returns the saved rubric and a short list of what changed (for the audit trail). The previous version is
+    kept in rubrics/history by save_rubric. Raises ValueError with a readable message for invalid input.
+    """
+    from pydantic import ValidationError
+
+    old = load_rubric(cfg, task_id, require_approved=False)
+    total = cfg.task(task_id).points
+    notes = [n.strip() for n in notes if n and n.strip()]
+    cleaned = []
+    for i, c in enumerate(criteria, 1):
+        c = {k: (v.strip() if isinstance(v, str) else v) for k, v in c.items()}
+        c["evidence_needed"] = [e.strip() for e in c.get("evidence_needed") or [] if e and e.strip()]
+        c["partial_credit"] = c.get("partial_credit") or None
+        for field in ("id", "description", "check_method"):
+            if not c.get(field):
+                raise ValueError(f"Criterion {i}: “{field}” is empty")
+        cleaned.append(c)
+    points = round(sum(float(c.get("points") or 0) for c in cleaned), 4)
+    if abs(points - total) > 1e-6:
+        raise ValueError(f"The criteria add up to {points:g} points, but the task is worth {total:g}.")
+    try:
+        new = old.model_copy(update={
+            "criteria": [Criterion.model_validate(c) for c in cleaned], "notes": notes, "total_points": total,
+            "approved": False, "approved_at": None, "approved_hash": None,
+            "source": (old.source + "; " if old.source else "") + f"edited by the teacher {datetime.now():%Y-%m-%d %H:%M}",
+        })
+        new = Rubric.model_validate(new.model_dump())
+    except ValidationError as e:
+        raise ValueError("; ".join(f"{'.'.join(map(str, x['loc']))}: {x['msg']}" for x in e.errors())) from None
+    before = {c.id: c for c in old.criteria}
+    after = {c.id: c for c in new.criteria}
+    changes = [f"added {i}" for i in after if i not in before] + [f"removed {i}" for i in before if i not in after]
+    changes += [f"changed {i}" for i in after if i in before and after[i] != before[i]]
+    if notes != old.notes:
+        changes.append("notes changed")
+    if not changes:
+        raise ValueError("Nothing was changed.")
+    save_rubric(cfg, new, overwrite_approved=True)
+    return new, changes
 
 
 def approve(cfg: Config, task_id: str) -> Rubric:

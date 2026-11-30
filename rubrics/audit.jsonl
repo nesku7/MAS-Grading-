@@ -3,3 +3,8 @@
 {"ts": "2026-11-27T11:17:51.037", "run_id": "20261127-111751", "event": "rubric_approved", "student": null, "task_id": "M2_Beehive", "hash": "7bfba0f9cf03ef50", "criteria": 3, "total": 8.0, "via": "web UI"}
 {"ts": "2026-11-27T11:17:59.161", "run_id": "20261127-111759", "event": "rubric_approved", "student": null, "task_id": "M2_Colonies", "hash": "3a153104a77f84ae", "criteria": 10, "total": 10.0, "via": "web UI"}
 {"ts": "2026-11-27T11:18:04.927", "run_id": "20261127-111804", "event": "rubric_approved", "student": null, "task_id": "M3_Volunteers", "hash": "4b473fee273aa93d", "criteria": 31, "total": 70.0, "via": "web UI"}
+{"ts": "2026-11-30T20:03:09.824", "run_id": "20261130-200309", "event": "rubric_approved", "student": null, "task_id": "M1_Cornerstone_Starter", "hash": "c95ed34cb36c0b8c", "criteria": 7, "total": 9.0, "via": "web UI"}
+{"ts": "2026-11-30T20:03:22.508", "run_id": "20261130-200322", "event": "rubric_approved", "student": null, "task_id": "M1_Cornerstone2", "hash": "11cdfe9a2a8be6c4", "criteria": 7, "total": 9.0, "via": "web UI"}
+{"ts": "2026-11-30T20:03:29.385", "run_id": "20261130-200329", "event": "rubric_approved", "student": null, "task_id": "M2_Beehive", "hash": "60e450a445130718", "criteria": 3, "total": 8.0, "via": "web UI"}
+{"ts": "2026-11-30T20:03:32.287", "run_id": "20261130-200332", "event": "rubric_approved", "student": null, "task_id": "M2_Colonies", "hash": "cf804b224754399c", "criteria": 8, "total": 10.0, "via": "web UI"}
+{"ts": "2026-11-30T20:03:37.809", "run_id": "20261130-200337", "event": "rubric_approved", "student": null, "task_id": "M3_Volunteers", "hash": "83295bdfe881cc5d", "criteria": 31, "total": 70.0, "via": "web UI"}

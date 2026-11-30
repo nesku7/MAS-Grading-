@@ -1,5 +1,5 @@
 # Rubric for М1 – Cornerstone2 (9 points)
-# Drafted by qwen3.5:9b on 2026-11-27 11:02. Status: DRAFT, not approved.
+# Drafted by qwen3.5:9b on 2026-11-27 11:02. Status: approved 2026-11-30 20:03.
 #
 # Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 9.
 # Then approve it:   .venv/bin/python main.py approve M1_Cornerstone2
@@ -7,9 +7,9 @@
 task_id: M1_Cornerstone2
 label: М1 – Cornerstone2
 total_points: 9.0
-approved: false
-approved_at: null
-approved_hash: null
+approved: true
+approved_at: '2026-11-30T20:03:22.502561'
+approved_hash: 11cdfe9a2a8be6c4
 drafted_by: qwen3.5:9b
 drafted_at: '2026-11-27T11:02:37.639170'
 source: Module1.pdf pages 3-4 (File 2 section)

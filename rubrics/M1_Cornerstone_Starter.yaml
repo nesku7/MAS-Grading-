@@ -1,5 +1,5 @@
 # Rubric for М1 – Cornerstone_Starter (PDF) (9 points)
-# Drafted by qwen3.5:9b on 2026-11-27 11:01. Status: DRAFT, not approved.
+# Drafted by qwen3.5:9b on 2026-11-27 11:01. Status: approved 2026-11-30 20:03.
 #
 # Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 9.
 # Then approve it:   .venv/bin/python main.py approve M1_Cornerstone_Starter
@@ -7,9 +7,9 @@
 task_id: M1_Cornerstone_Starter
 label: М1 – Cornerstone_Starter (PDF)
 total_points: 9.0
-approved: false
-approved_at: null
-approved_hash: null
+approved: true
+approved_at: '2026-11-30T20:03:09.812734'
+approved_hash: c95ed34cb36c0b8c
 drafted_by: qwen3.5:9b
 drafted_at: '2026-11-27T11:01:33.975277'
 source: Module1.pdf pages 2-4

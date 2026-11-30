@@ -1,0 +1,74 @@
+# Rubric for М1 – Cornerstone2 (9 points)
+# Drafted by qwen3.5:9b on 2026-11-27 11:02. Status: DRAFT, not approved.
+#
+# Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 9.
+# Then approve it:   .venv/bin/python main.py approve M1_Cornerstone2
+# Editing an approved rubric voids the approval until you approve it again.
+task_id: M1_Cornerstone2
+label: М1 – Cornerstone2
+total_points: 9.0
+approved: false
+approved_at: null
+approved_hash: null
+drafted_by: qwen3.5:9b
+drafted_at: '2026-11-27T11:02:37.639170'
+source: Module1.pdf pages 3-4 (File 2 section)
+notes:
+- „corn“ се среща 14 пъти в книгата; ако е заменено само в част от листовете (напр. 7/14) – 1 т. от 2.
+- Corrected by Claude on 2026-11-27 against the task PDF and the manual grading scheme; review before approving.
+criteria:
+- id: c1
+  description: 'Find & Replace: corn → sweetcorn (entire workbook)'
+  points: 2.0
+  check_method: Verify that a Find operation for 'corn' returns no results in the entire workbook, and that cell
+    Produce!G120 contains 'sweetcorn' instead of 'corn'.
+  evidence_needed:
+  - Search result count for text 'corn'
+  - Value of cell Produce!G120
+  partial_credit: 1 point if 'corn' is not found anywhere; 1 point if 'corn' is found but replaced in at least one
+    instance (e.g., G120). Full points only if no instances of 'corn' remain and 'sweetcorn' appears where expected.
+- id: c2
+  description: 'Navigate: Go to W_S_Total range'
+  points: 1.0
+  check_method: 'Verify that the defined name ''W_S_Total'' exists and points to a valid range (expected: ''Winter-Spring''!$G$80).'
+  evidence_needed:
+  - Defined names list containing 'W_S_Total' with correct reference
+  partial_credit: null
+- id: c3
+  description: 'Navigate: Go to S_A_Total range'
+  points: 1.0
+  check_method: 'Verify that the defined name ''S_A_Total'' exists and points to a valid range (expected: ''Summer-Autumn''!$G$120).'
+  evidence_needed:
+  - Defined names list containing 'S_A_Total' with correct reference
+  partial_credit: null
+- id: c4
+  description: Enter W_S_Total value into All Year!J1
+  points: 1.0
+  check_method: Verify that cell All Year!J1 contains the numeric value 51716.
+  evidence_needed:
+  - Value of cell All Year!J1
+  partial_credit: null
+- id: c5
+  description: Enter S_A_Total value into All Year!J2
+  points: 1.0
+  check_method: Verify that cell All Year!J2 contains the numeric value 61335.
+  evidence_needed:
+  - Value of cell All Year!J2
+  partial_credit: null
+- id: c6
+  description: 'Edit: Change text in Winter-Spring!E80 to ''Winter-Spring Total'''
+  points: 1.0
+  check_method: Verify that cell Winter-Spring!E80 contains exactly the text 'Winter-Spring Total'.
+  evidence_needed:
+  - Value of cell Winter-Spring!E80
+  partial_credit: null
+- id: c7
+  description: 'Convert file: convert to the newest Excel format (.xlsx) and save as Cornerstone2_Mod1_<name>.'
+  points: 2.0
+  check_method: Check the submitted file's detected format (magic bytes) is xlsx/xlsm, not legacy .xls, and that
+    the file name starts with 'Cornerstone2_Mod1' followed by the student's name.
+  evidence_needed:
+  - Detected file format
+  - Submitted file name
+  partial_credit: 1 point if converted to .xlsx but the file name does not follow Cornerstone2_Mod1_<name>; 1 point
+    if correctly named but still in the old .xls format.

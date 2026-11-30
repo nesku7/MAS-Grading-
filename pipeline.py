@@ -62,10 +62,17 @@ async def grade(
     task_ids: list[str] | None = None,
     resume: Path | None = None,
     say: Say = print,
+    only: dict[tuple[str, str], str] | None = None,
 ) -> dict:
+    """`only`: grade exactly these (student, task) pairs, also again if graded before (automatic grading)."""
+    import time
+
+    launched_at = time.time()  # a Stop pressed from now on counts, even while the run is still starting
     from grading import TeamClients, grade_run
     from llm import build_client
 
+    if only:
+        task_ids = sorted({t for _, t in only})
     for tid in task_ids or [t.id for t in cfg.tasks]:
         rubric_store.load_rubric(cfg, tid, require_approved=True)  # raises before any model call
 
@@ -74,14 +81,20 @@ async def grade(
     clients = TeamClients(grader=build_client(cfg, agent="grader"), reviewer=build_client(cfg, agent="reviewer"),
                           model=cfg.llm.settings()["model"])
     say(f"Grading with {clients.model} -> {run_dir.name}")
+    started = datetime.now()
     try:
-        state = await grade_run(cfg, clients, run_dir, students=students, task_ids=task_ids, progress=say)
+        state = await grade_run(cfg, clients, run_dir, students=students, task_ids=task_ids, progress=say, only=only,
+                                launched_at=launched_at)
     finally:
         await clients.grader.close()
         await clients.reviewer.close()
     AuditLogger(run_dir, run_id=run_dir.name).log("job_finished", results=len(state.results))
-    flagged = [r for r in state.results if r.needs_human_review]
-    return {"run_dir": run_dir.name, "results": len(state.results), "flagged": len(flagged)}
+    latest = {(r.student, r.task_id): r for r in state.results}  # a re-grade replaces the earlier result
+    out = {"run_dir": run_dir.name, "results": len(latest), "flagged": sum(r.needs_human_review for r in latest.values())}
+    if only:
+        mine = [latest[p] for p in only if p in latest and latest[p].graded_at >= started]  # graded in this job
+        out["auto"] = {"asked": len(only), "graded": len(mine), "flagged": sum(r.needs_human_review for r in mine)}
+    return out
 
 
 async def report(cfg: Config, run_dir: Path, use_llm: bool = True, say: Say = print) -> dict:
@@ -91,7 +104,7 @@ async def report(cfg: Config, run_dir: Path, use_llm: bool = True, say: Say = pr
     if use_llm:
         from llm import build_client
 
-        client = build_client(cfg)
+        client = build_client(cfg, agent="feedback")
     say(f"Building outputs for {run_dir.name}{'' if client else ' (no LLM)'}")
     try:
         out = await build_outputs(cfg, run_dir, client, progress=say)

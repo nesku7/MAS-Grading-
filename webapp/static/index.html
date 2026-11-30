@@ -29,6 +29,9 @@ header { display: flex; align-items: center; gap: 14px; padding: 10px 18px; back
 header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .2px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.warn { background: var(--warn); }
+.auto-banner { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--ok-bg); color: var(--ink); font-size: 13.5px; }
+.auto-banner.warnb { background: var(--warn-bg); }
 .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.run { background: var(--accent); animation: pulse 1.2s infinite; }
 @keyframes pulse { 50% { opacity: .3; } }
 nav { display: flex; gap: 2px; margin-left: auto; overflow-x: auto; max-width: 100%; }
@@ -54,6 +57,14 @@ main { padding: 16px 18px 40px; }
 .checks label { display: flex; gap: 8px; align-items: center; padding: 3px 0; font-size: 13px; cursor: pointer; }
 .checks .meta { margin-left: auto; color: var(--muted); font-size: 11.5px; }
 select { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
+.ed input, .ed textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; }
+.ed textarea { resize: vertical; min-height: 38px; }
+.ed label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+.ed .crit { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+.ed .crit-head { display: grid; grid-template-columns: 90px 1fr 90px auto; gap: 8px; align-items: end; }
+@media (max-width: 700px) { .ed .crit-head { grid-template-columns: 1fr 1fr; } }
+.ed .sum { font-weight: 600; } .ed .sum.bad { color: var(--bad); } .ed .sum.ok { color: var(--ok); }
+.ed .sticky-bar { position: sticky; bottom: 0; background: var(--panel); padding: 10px 0 2px; margin-top: 12px; border-top: 1px solid var(--line); }
 .btn { border: 1px solid var(--line); background: var(--panel); padding: 7px 14px; border-radius: 8px; cursor: pointer; }
 .btn:hover { background: var(--soft); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
@@ -221,7 +232,9 @@ table.steplog tr.pending td { color: var(--accent); font-style: italic; }
   <h1>Autograder</h1>
   <span class="chip" id="modelChip"><span class="dot" id="healthDot"></span><span id="modelText">…</span></span>
   <span class="chip" id="jobChip"><span class="dot" id="jobDot"></span><span id="jobText">idle</span></span>
-  <button class="btn small danger" id="cancelBtn" style="display:none">Cancel job</button>
+  <span class="chip" id="autoChip" title="Automatic grading of new or re-submitted files"><span class="dot" id="autoDot"></span><span id="autoText">Auto: …</span></span>
+  <button class="btn small" id="autoToggle" style="display:none">Pause</button>
+  <button class="btn small danger" id="cancelBtn" style="display:none" title="Stops after the current step. Finished results are kept; continue the run later from “Continue an earlier run”.">■ Stop run</button>
   <nav>
     <button data-tab="live" class="active">Live</button>
     <button data-tab="results">Results</button>
@@ -232,6 +245,8 @@ table.steplog tr.pending td { color: var(--accent); font-style: italic; }
 </header>
 
 <main>
+  <div class="auto-banner" id="autoBanner" style="display:none"><span id="autoBannerText"></span>
+    <button class="btn small primary" id="autoBannerOpen">Review in By task</button><button class="btn small" id="autoBannerClose">Dismiss</button></div>
   <!-- LIVE -->
   <section class="tab active" id="tab-live">
     <div class="grid-live">
@@ -411,6 +426,38 @@ $$("[data-all]").forEach((a) => a.onclick = () => {
   boxes.forEach((b) => (b.checked = !all));
 });
 
+// ------------------------------------------------------------------ automatic grading
+let AUTO = null;
+async function checkAuto() {
+  try { AUTO = await api("/api/autorun"); } catch { return; }
+  const waiting = Object.keys(AUTO.waiting_for_rubric || {}).length;
+  $("#autoDot").className = "dot " + (!AUTO.enabled || AUTO.paused ? "" : AUTO.status.startsWith("grading") ? "run" : AUTO.ready.length || AUTO.settling.length || waiting ? "warn" : "ok");
+  $("#autoText").textContent = !AUTO.enabled ? "Auto: off" : AUTO.paused ? "Auto: paused"
+    : AUTO.status.startsWith("grading") ? "Auto: grading" : AUTO.settling.length ? `Auto: ${AUTO.settling.length} new (settling)`
+    : waiting ? "Auto: waiting for rubric approval" : "Auto: watching";
+  $("#autoChip").title = `Automatic grading — ${AUTO.status}${AUTO.last_check ? "\nLast check: " + AUTO.last_check.replace("T", " ") : ""}\nChecks every ${AUTO.poll_seconds} s; a file must be unchanged for ${AUTO.settle_minutes} min.\nResults go to runs/${AUTO.run}.`;
+  $("#autoToggle").style.display = AUTO.enabled ? "" : "none";
+  $("#autoToggle").textContent = AUTO.paused ? "Resume" : "Pause";
+}
+$("#autoToggle").onclick = async () => {
+  try { await api("/api/autorun/" + (AUTO?.paused ? "resume" : "pause"), { method: "POST" }); } catch (e) { logLine(e.message); }
+  checkAuto();
+};
+function showAutoBanner(rec) {
+  $("#autoBannerText").textContent = `Automatic grading finished: ${rec.message}`;
+  $("#autoBanner").className = "auto-banner" + (rec.status !== "done" || rec.flagged ? " warnb" : "");
+  $("#autoBanner").style.display = "";
+  $("#autoBanner").dataset.run = rec.run_dir || "";
+  checkAuto();
+}
+$("#autoBannerClose").onclick = () => ($("#autoBanner").style.display = "none");
+$("#autoBannerOpen").onclick = async () => {
+  showTab("bytask");
+  await loadState();
+  const run = $("#autoBanner").dataset.run;
+  setTimeout(() => { if (run && [...$("#btRun").options].some((o) => o.value === run)) { $("#btRun").value = run; loadByTask(true); } }, 300);
+};
+
 async function checkHealth() {
   try {
     const h = await api("/api/health");
@@ -450,17 +497,23 @@ $("#startBtn").onclick = async () => {
   try { await api("/api/jobs", { method: "POST", body: JSON.stringify(body) }); }
   catch (e) { $("#startErr").textContent = e.message; }
 };
-$("#cancelBtn").onclick = async () => { try { await api("/api/jobs/cancel", { method: "POST" }); } catch (e) { alert(e.message); } };
+$("#cancelBtn").onclick = async () => {
+  const b = $("#cancelBtn");
+  b.disabled = true; b.textContent = "Stopping…";
+  try { await api("/api/jobs/cancel", { method: "POST" }); }
+  catch (e) { b.disabled = false; b.textContent = "■ Stop run"; logLine("Stop failed: " + e.message); }
+};
 
 function setJob(job) {
   const prevId = S.job?.id;
   S.job = job;
   const running = job && job.status === "running";
   $("#jobDot").className = "dot " + (running ? "run" : job?.status === "done" ? "ok" : job && job.status !== "running" ? "bad" : "");
-  $("#jobText").textContent = job ? `${job.type} · ${job.status}` : "idle";
+  $("#jobText").textContent = job ? `${job.auto ? "auto " : ""}${job.type}${job.external ? " · " + job.run + " (started outside the UI)" : ""} · ${job.status}` : "idle";
   $("#cancelBtn").style.display = running ? "" : "none";
+  if (!running || job.id !== prevId) { $("#cancelBtn").disabled = false; $("#cancelBtn").textContent = "■ Stop run"; }
   $("#startBtn").disabled = !!running;
-  $("#startHint").textContent = running ? "A job is running." : "";
+  $("#startHint").textContent = running ? (job.external ? "A run started outside the UI is in progress; it is shown live here." : "A job is running.") : "";
   if (job && job.id !== prevId && running) { clearFeed(); $("#log").innerHTML = ""; }
   if (job && !running && job.error) logLine("ERROR " + job.error);
 }
@@ -486,6 +539,7 @@ function connect() {
       return;
     }
     if (rec.event === "progress") return logLine(rec.message);
+    if (rec.event === "autorun_finished") return showAutoBanner(rec);
     addEvent(rec, $("#feed"), true);
     flowEvent(rec);
     stepEvent(rec);
@@ -588,6 +642,8 @@ function renderEvent(rec) {
     case "audit_summary_written": return [el("sys", "outcomes", `Audit summary written`)];
     case "report_started": case "report_finished": case "job_finished":
       return [el("sys", "outcomes", esc(rec.event.replace("_", " ")))];
+    case "run_stopped":
+      return [el("warnc", "outcomes", who("system", " · run stopped", ts) + `<div class="body">Stopped by you. ${esc(rec.results)} result(s) are saved; choose this run under “Continue an earlier run” to finish it.</div>`)];
     case "model_call_started":
       return [el("sys", "tools", `⋯ model call started (${esc(rec.messages)} messages in context) · ${esc(time(ts))}`)];
     case "model_call_finished":
@@ -1137,6 +1193,7 @@ function stepEvent(rec) {
     case "report_started": addStep(rec, "orch", "report", "Report started"); break;
     case "report_finished": addStep(rec, "report", "", "report.xlsx written", "", "good"); break;
     case "job_finished": addStep(rec, "orch", "", "Job finished", "", "good"); R.pending = null; break;
+    case "run_stopped": addStep(rec, "orch", "", "Run stopped by you", `${rec.results} result(s) saved · continue it later from “Continue an earlier run”`, "warn"); R.pending = null; break;
     default: return;
   }
   if ($("#stepFollow").checked) $("#steps").scrollTop = $("#steps").scrollHeight;
@@ -1165,7 +1222,7 @@ function renderNow() {
     const g = $(`#fn-${p.node}`);
     if (g) { g.classList.add("wait"); $("text.w", g).textContent = `⏳ ${dur(waited)}`; }
     if (p.kind === "model" && waited > 120000)
-      alert = `<div class="now-alert ${waited > (p.timeout || 300) * 1000 * 0.8 ? "bad" : "warn"}">This model call is taking unusually long (they normally take 2–60 s). ${p.timeout ? `At ${p.timeout} s it is stopped automatically and the run halts so it can be resumed.` : ""} If Ollama is stuck: Cancel job, quit and reopen Ollama, then start the run again with “Continue an earlier run”.</div>`;
+      alert = `<div class="now-alert ${waited > (p.timeout || 300) * 1000 * 0.8 ? "bad" : "warn"}">This model call is taking unusually long (they normally take 2–60 s). ${p.timeout ? `At ${p.timeout} s it is stopped automatically and the run halts so it can be resumed.` : ""} If Ollama is stuck: press Stop run, quit and reopen Ollama, then start the run again with “Continue an earlier run”.</div>`;
     else if (p.kind !== "model" && waited > 60000)
       alert = `<div class="now-alert warn">No new step for ${dur(waited)} although nothing should take this long here. The server may be stuck — check the Progress panel for errors.</div>`;
   } else if (job && !running) {
@@ -1305,15 +1362,17 @@ async function showRubric(id, scroll = true) {
     const canApprove = !status.startsWith("approved");
     // Inline confirmation: native confirm() popups are blocked in some embedded browsers.
     $("#rubricView").innerHTML = `<div class="row"><b style="font-size:15px">${esc(r.label)}</b><span class="badge ${canApprove ? "warn" : "ok"}">${esc(status)}</span><span style="flex:1"></span>
+      <button class="btn" id="editRubricBtn">Edit</button>
       ${canApprove ? `<button class="btn primary" id="approveBtn">Approve for grading</button>` : ""}</div>
       <div id="approveBox" class="panel" style="display:none;margin-top:10px;border-color:var(--warn)">
         <div>Approve the rubric for <b>${esc(r.label)}</b>? You confirm, as the teacher, that these ${r.criteria.length} criteria and their points (total ${fmt(r.total_points)}) are correct. Grading will use exactly this version; editing the file later voids the approval.</div>
         <div class="row" style="margin-top:10px;gap:8px"><button class="btn primary" id="approveYes">Yes, approve</button><button class="btn" id="approveNo">Cancel</button><span id="approveErr" style="color:var(--bad)"></span></div>
       </div>
-      <div class="hint">Drafted by ${esc(r.drafted_by || "teacher")} · edit the file to change it: <code>${esc(path)}</code></div>
+      <div class="hint">Drafted by ${esc(r.drafted_by || "teacher")}${(r.source || "").includes("edited by the teacher") ? " · edited by you" : ""} · every saved version is kept in rubrics/history</div>
       <table class="scores" style="margin-top:12px"><tr><th>Id</th><th>Criterion</th><th class="num">Pts</th><th>How it is checked</th><th>Partial credit</th></tr>
       ${r.criteria.map((c) => `<tr><td>${esc(c.id)}</td><td>${esc(c.description)}<div class="hint" style="margin:2px 0 0">${(c.evidence_needed || []).map(esc).join("; ")}</div></td><td class="num">${fmt(c.points)}</td><td>${esc(c.check_method)}</td><td>${esc(c.partial_credit || "")}</td></tr>`).join("")}</table>
       ${(r.notes || []).length ? `<h3 style="font-size:13px;margin-top:16px">Notes</h3><ul>${r.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}`;
+    $("#editRubricBtn").onclick = () => editRubric(id, r, status);
     if ($("#approveBtn")) {
       $("#approveBtn").onclick = () => { $("#approveBox").style.display = ""; $("#approveBtn").disabled = true; $("#approveBox").scrollIntoView({ block: "nearest", behavior: "smooth" }); };
       $("#approveNo").onclick = () => { $("#approveBox").style.display = "none"; $("#approveBtn").disabled = false; };
@@ -1329,6 +1388,72 @@ async function showRubric(id, scroll = true) {
   }
 }
 
+// ------------------------------------------------------------------ rubric editor
+function editRubric(id, r, status) {
+  const total = S.tasks[id]?.points ?? r.total_points;
+  const wasApproved = status.startsWith("approved");
+  const critHtml = (c, i) => `<div class="crit" data-i="${i}">
+      <div class="crit-head">
+        <div><label>Id</label><input data-f="id" value="${esc(c.id)}"></div>
+        <div><label>What the student had to do</label><input data-f="description" value="${esc(c.description)}"></div>
+        <div><label>Points</label><input data-f="points" type="number" min="0.25" step="0.25" value="${esc(c.points)}"></div>
+        <div><button class="btn small danger" data-remove="${i}" title="Remove this criterion">Remove</button></div>
+      </div>
+      <label>How it is checked (the agents follow this)</label><textarea data-f="check_method" rows="2">${esc(c.check_method)}</textarea>
+      <label>Partial credit (optional)</label><textarea data-f="partial_credit" rows="2">${esc(c.partial_credit || "")}</textarea>
+      <label>Evidence to collect (optional, one per line)</label><textarea data-f="evidence_needed" rows="2">${esc((c.evidence_needed || []).join("\n"))}</textarea>
+    </div>`;
+  let crits = r.criteria.map((c) => ({ ...c }));
+  let notesKeep = null;
+  const read = () => $$("#rubricView .crit").map((el) => {
+    const v = (f) => el.querySelector(`[data-f="${f}"]`).value;
+    return { id: v("id").trim(), description: v("description"), points: parseFloat(v("points")) || 0, check_method: v("check_method"),
+      partial_credit: v("partial_credit"), evidence_needed: v("evidence_needed").split("\n") };
+  });
+  const updateSum = () => {
+    const sum = Math.round(read().reduce((a, c) => a + c.points, 0) * 100) / 100;
+    $("#edSum").textContent = `Total: ${fmt(sum)} of ${fmt(total)} points`;
+    $("#edSum").className = "sum " + (Math.abs(sum - total) < 1e-6 ? "ok" : "bad");
+  };
+  const render = () => {
+    $("#rubricView").innerHTML = `<div class="ed">
+      <div class="row"><b style="font-size:15px">Edit: ${esc(r.label)}</b><span style="flex:1"></span><span class="sum" id="edSum"></span></div>
+      <div class="hint">${wasApproved ? "<b>This rubric is approved.</b> Saving makes it a draft again: approve it again before grading (automatic grading waits until then). " : ""}The previous version is kept in rubrics/history. Points must add up to ${fmt(total)}.</div>
+      <div id="edCrits">${crits.map(critHtml).join("")}</div>
+      <button class="btn small" id="edAdd" style="margin-top:10px">+ Add criterion</button>
+      <label style="margin-top:16px">Grading notes for all students (one per line; they override the criteria when in conflict)</label>
+      <textarea id="edNotes" rows="${Math.max(3, (r.notes || []).length + 1)}">${esc((r.notes || []).join("\n"))}</textarea>
+      <div class="sticky-bar row" style="gap:8px"><button class="btn primary" id="edSave">Save as draft</button><button class="btn" id="edCancel">Cancel</button><span id="edErr" style="color:var(--bad)"></span></div>
+    </div>`;
+    if (notesKeep !== null) $("#edNotes").value = notesKeep;
+    $$("#rubricView [data-remove]").forEach((b) => b.onclick = () => {
+      crits = read(); notesKeep = $("#edNotes").value;
+      crits = crits.filter((_, i) => i !== +b.dataset.remove);
+      render();
+    });
+    $("#edAdd").onclick = () => {
+      crits = read(); notesKeep = $("#edNotes").value;
+      let n = crits.length + 1; while (crits.some((c) => c.id === "c" + n)) n++;
+      crits.push({ id: "c" + n, description: "", points: 1, check_method: "", partial_credit: "", evidence_needed: [] });
+      render(); $$("#rubricView .crit").at(-1).scrollIntoView({ block: "center", behavior: "smooth" });
+    };
+    $("#rubricView").oninput = updateSum;
+    $("#edCancel").onclick = () => showRubric(id, false);
+    $("#edSave").onclick = async () => {
+      $("#edErr").textContent = ""; $("#edSave").disabled = true;
+      try {
+        const out = await api(`/api/rubrics/${encodeURIComponent(id)}`, { method: "PUT",
+          body: JSON.stringify({ criteria: read(), notes: $("#edNotes").value.split("\n") }) });
+        await loadState(); await showRubric(id, false);
+        $("#rubricView").insertAdjacentHTML("afterbegin", `<div class="auto-banner" style="margin-bottom:10px">Saved (${esc(out.changes.join(", "))}). It is a draft now: check it and approve it for grading.</div>`);
+      } catch (e) { $("#edErr").textContent = e.message; $("#edSave").disabled = false; }
+    };
+    updateSum();
+  };
+  render();
+  $("#rubricView").scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
 // ------------------------------------------------------------------ submissions
 async function loadSubs() {
   const { submissions } = await api("/api/submissions");
@@ -1339,7 +1464,7 @@ async function loadSubs() {
 }
 
 // ------------------------------------------------------------------ boot
-loadState().then(() => { connect(); checkHealth(); setInterval(checkHealth, 20000); });
+loadState().then(() => { connect(); checkHealth(); setInterval(checkHealth, 20000); checkAuto(); setInterval(checkAuto, 10000); });
 </script>
 </body>
 </html>

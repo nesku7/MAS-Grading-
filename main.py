@@ -16,8 +16,9 @@
     python main.py report runs/grade-20261127-101500 [--no-llm]  # Excel report, review queue, audit, feedback
 
     python main.py serve                         # web UI: start jobs, watch agents live, see results
+    python main.py autostart install             # start the web UI (and automatic grading) at login
 
-Still to come (next build phase): calibrate.
+    python main.py calibrate runs/grade-20261127-101500 [--with-reviews]  # agreement with the manual grades
 """
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ import argparse
 import asyncio
 import json
 import sys
+from pathlib import Path
 from datetime import datetime
 
 from config import load_config
@@ -219,6 +221,20 @@ def cmd_report(cfg, args) -> int:
     return 0
 
 
+def cmd_calibrate(cfg, args) -> int:
+    from pathlib import Path
+
+    from report.calibrate import calibrate, calibration_markdown
+
+    run_dir = Path(args.run_dir).resolve()
+    md = calibration_markdown(cfg, calibrate(cfg, run_dir, args.with_reviews), run_dir.name, args.with_reviews)
+    out = run_dir / ("calibration_reviewed.md" if args.with_reviews else "calibration.md")
+    out.write_text(md, encoding="utf-8")
+    print(md)
+    print(f"Saved: {out}")
+    return 0
+
+
 def cmd_serve(cfg, args) -> int:
     import uvicorn
 
@@ -226,6 +242,58 @@ def cmd_serve(cfg, args) -> int:
 
     print(f"Autograder UI: http://127.0.0.1:{args.port}  (only reachable from this Mac)")
     uvicorn.run(create_app(cfg), host="127.0.0.1", port=args.port, log_level="warning")
+    return 0
+
+
+LAUNCH_LABEL = "com.autograder.ui"
+
+
+def launch_agent_plist(port: int = 8765) -> bytes:
+    """A macOS LaunchAgent that runs `main.py serve` at login and restarts it if it stops."""
+    import plistlib
+
+    root = Path(__file__).resolve().parent
+    log = root / "runs" / "server.log"
+    return plistlib.dumps({
+        "Label": LAUNCH_LABEL,
+        "ProgramArguments": [sys.executable, str(root / "main.py"), "serve", "--port", str(port)],
+        "WorkingDirectory": str(root),
+        "RunAtLoad": True,
+        "KeepAlive": True,
+        "ThrottleInterval": 30,
+        "StandardOutPath": str(log),
+        "StandardErrorPath": str(log),
+    })
+
+
+def cmd_autostart(cfg, args) -> int:
+    """Start the UI server (and with it automatic grading) at login: install/uninstall a LaunchAgent."""
+    import os
+    import subprocess
+
+    plist = Path.home() / "Library" / "LaunchAgents" / f"{LAUNCH_LABEL}.plist"
+    domain = f"gui/{os.getuid()}"
+    if args.action == "status":
+        loaded = subprocess.run(["launchctl", "print", f"{domain}/{LAUNCH_LABEL}"], capture_output=True).returncode == 0
+        print(f"LaunchAgent file: {plist} ({'present' if plist.exists() else 'not installed'})")
+        print(f"Running under launchd: {'yes' if loaded else 'no'}")
+        print(f"Automatic grading in config.yaml: {'on' if cfg.autorun.enabled else 'off'}")
+        return 0
+    if args.action == "install":
+        plist.parent.mkdir(parents=True, exist_ok=True)
+        (Path(__file__).resolve().parent / "runs").mkdir(exist_ok=True)
+        plist.write_bytes(launch_agent_plist(args.port))
+        subprocess.run(["launchctl", "bootout", f"{domain}/{LAUNCH_LABEL}"], capture_output=True)  # reload if present
+        r = subprocess.run(["launchctl", "bootstrap", domain, str(plist)], capture_output=True, text=True)
+        if r.returncode:
+            print(f"launchctl bootstrap failed: {r.stderr.strip()}", file=sys.stderr)
+            return 1
+        print(f"Installed. The Autograder UI now starts at login: http://127.0.0.1:{args.port}  (log: runs/server.log)")
+        print("Remove with: python main.py autostart uninstall")
+        return 0
+    subprocess.run(["launchctl", "bootout", f"{domain}/{LAUNCH_LABEL}"], capture_output=True)
+    plist.unlink(missing_ok=True)
+    print("Uninstalled: the Autograder UI no longer starts at login.")
     return 0
 
 
@@ -253,9 +321,15 @@ def main() -> int:
     gr.add_argument("--resume", help="existing runs/grade-... folder to continue")
     sv = sub.add_parser("serve", help="start the web UI")
     sv.add_argument("--port", type=int, default=8765)
+    au = sub.add_parser("autostart", help="start the web UI (and automatic grading) at login, via a macOS LaunchAgent")
+    au.add_argument("action", choices=["install", "uninstall", "status"])
+    au.add_argument("--port", type=int, default=8765)
     rp = sub.add_parser("report", help="Excel report, review queue, audit summary and feedback for a run")
     rp.add_argument("run_dir")
     rp.add_argument("--no-llm", action="store_true", help="skip the Auditor commentary and feedback prose")
+    cb = sub.add_parser("calibrate", help="compare a run with the earlier manual grades (paths.reference_report)")
+    cb.add_argument("run_dir")
+    cb.add_argument("--with-reviews", action="store_true", help="use the scores after your reviews")
     args = p.parse_args()
 
     cfg = load_config(args.config) if args.config else load_config()
@@ -263,7 +337,7 @@ def main() -> int:
     commands = {
         "match": cmd_match, "inspect": cmd_inspect, "smoke": cmd_smoke, "draft-rubrics": cmd_draft_rubrics,
         "rubrics": cmd_rubrics, "show-rubric": cmd_show_rubric, "approve": cmd_approve, "grade": cmd_grade,
-        "report": cmd_report, "serve": cmd_serve,
+        "report": cmd_report, "serve": cmd_serve, "calibrate": cmd_calibrate, "autostart": cmd_autostart,
     }
     return commands[args.cmd](cfg, args)
 

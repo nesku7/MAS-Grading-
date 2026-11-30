@@ -80,7 +80,7 @@ def band(y0, y1, label):
 # ---------------------------------------------------------------- header
 back.append(f'<rect width="{W}" height="{H}" fill="#ffffff"/>')
 text(32, 48, "Autograder — agents, roles and communication", 20, "bold", anchor="start")
-text(32, 68, "5 LLM agents judge; code inspects the files, validates, stops every loop and writes the report; "
+text(32, 68, "5 LLM agents judge; code reads the files, validates, stops every loop and writes the report; "
              "the teacher has the last word.", 10.5, fill=MUTED, anchor="start")
 lx = 32
 for kind, label in [("llm", "LLM agent"), ("code", "code (no model)"), ("human", "teacher"), ("store", "data on disk")]:
@@ -97,7 +97,9 @@ cy = 195
 node(103, cy, "Task PDF", "+ points per task", "store", shape="store")
 node(250, cy, "RubricDesigner", "LLM · drafts criteria", "llm")
 node(397, cy, "Validator", "points = total?", "code", w=118, h=66, shape="diamond")
-node(544, cy, "Teacher", "approves the rubric", "human", shape="pill")
+node(544, cy, "Teacher", "edits · approves", "human", shape="pill")
+arrow([(544, 220), (397, 228)], color="#1d8a4e", ctrl=(470, 250))
+text(470, 252, "edit → draft again (old version kept)", 9, fill="#1d8a4e")
 node(691, cy, "Approved rubric", "+ grading policies", "store", shape="store")
 for x0, x1, lab in [(162, 191, "text"), (309, 338, "draft"), (456, 485, "valid"), (603, 632, "✓")]:
     arrow([(x0, cy), (x1, cy)])
@@ -114,15 +116,18 @@ text(395, 268, "approved rubric (locked by its hash) → used in every grading c
 band(286, 640, "② Grading — every student × task, one task at a time")
 cy = 420
 node(99, cy, "Orchestrator", "code · student × task", "code", w=110)
+node(99, 338, "Start", "teacher · or auto-watcher", "code", w=130, h=42, shape="pill")
+arrow([(99, 359), (99, 395)])
+text(104, 380, "new / changed files", 8.5, fill=MUTED, anchor="start")
 node(295, cy, "Grader", "LLM · scores + evidence", "llm")
 node(507, cy, "Reviewer", "LLM · re-checks", "llm")
 node(680, cy, "Validator", "complete & valid?", "code", w=112, h=66, shape="diamond")
-node(401, 566, "Inspector tools", "10 Python tools · read-only", "code", w=128)
+node(401, 566, "Inspector tools", "read-only · run first by code", "code", w=140)
 node(220, 566, "Student file", "xlsx · xls · csv · pdf", "store", shape="store")
-text(401, 606, "≤ 12 tool calls per agent turn", 9.5, fill=MUTED)
+text(401, 606, "facts up front; agents ask for more (≤ 12 tool calls per turn)", 9.5, fill=MUTED)
 
 arrow([(154, cy), (236, cy)])
-text(195, cy - 22, "submission,", 9, fill=MUTED)
+text(195, cy - 22, "file facts (code),", 9, fill=MUTED)
 text(195, cy - 11, "rubric, precedents", 9, fill=MUTED)
 arrow([(354, cy), (448, cy)])
 text(400, cy - 18, "proposed scores", 9, fill=MUTED)
@@ -174,18 +179,19 @@ out.append(f'<rect x="32" y="950" width="730" height="40" rx="10" fill="{KINDS["
 text(397, 968, "audit.jsonl — every phase appends every agent message, tool call, model call (tokens, seconds) and decision", 10.5, "bold")
 text(397, 982, "written by code, not reported by the agents; the Live tab, the step log and the report are built from it", 9.5, fill=MUTED)
 
-out.append(f'<rect x="32" y="1002" width="730" height="92" rx="10" fill="{KINDS["code"][0]}" stroke="{KINDS["code"][1]}"/>')
+out.append(f'<rect x="32" y="1002" width="730" height="104" rx="10" fill="{KINDS["code"][0]}" stroke="{KINDS["code"][1]}"/>')
 text(46, 1021, "Stopping rules — enforced by code, never by an agent", 12, "bold", anchor="start")
 rules = [
     "RubricDesigner ≤ 3 attempts  ·  Grader ↔ Reviewer ≤ 3 rounds (stops only on a reply that starts with “VERDICT: APPROVED”)",
     "≤ 12 tool calls per agent turn  ·  ≤ 2 repairs of invalid scores  ·  each model reply ≤ 6,144 tokens and ≤ 300 s",
     "Each submission is graded once per run; a resumed run skips finished ones. Anything unresolved is flagged for the teacher.",
-    "Memory: no learning between runs; within a run the last 30 partial-credit decisions of the task are shown as precedents.",
+    "■ Stop run (UI) ends a run within ~1 s via a STOP file checked during model calls; automatic grading then pauses.",
+    "Memory: no learning between runs; within a run ≤ 4 reviewer-approved decisions per criterion are shown as precedents.",
 ]
 for i, r in enumerate(rules):
-    text(46, 1040 + i * 15, r, 9.8, anchor="start")
+    text(46, 1038 + i * 14, r, 9.8, anchor="start")
 
-text(762, 1110, "Autograder · docs/architecture.svg · A4", 8.5, fill=MUTED, anchor="end")
+text(762, 1118, "Autograder · docs/architecture.svg · A4", 8.5, fill=MUTED, anchor="end")
 
 svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 {W} {H}" '
        f'font-family="sans-serif">\n' + "\n".join(back + out) + "\n</svg>\n")

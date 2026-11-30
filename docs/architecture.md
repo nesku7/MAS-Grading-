@@ -1,8 +1,9 @@
 # Architecture: agents, roles and how they communicate
 
 The system has **five LLM agents**. Code sits between them and makes every decision that must be exact:
-it validates, counts, logs, stops conversations and writes the report. The teacher approves the rubrics
-and has the last word on every flagged grade.
+it reads the files, validates, counts, logs, stops conversations and writes the report. The teacher edits and
+approves the rubrics and has the last word on every flagged grade. Grading starts from the web UI, from the
+command line, or on its own when new or changed submissions appear (see *Automatic grading*).
 
 ## Schema
 
@@ -20,15 +21,16 @@ for another try. Everything is written to the audit trail by code, not reported 
 | Component | Kind | Input | Output | Can change points? |
 |---|---|---|---|---|
 | **RubricDesigner** | LLM agent | Task PDF text (OCR), points per task, teacher's policies | Draft rubric: criteria, points, check method, evidence needed | – (drafts only; the teacher approves) |
-| **Grader** | LLM agent | Submission, approved rubric, precedents | Score per criterion with evidence, reasoning, confidence | Yes, proposes them |
+| **Grader** | LLM agent | File facts read by code, approved rubric, precedents | Score per criterion with evidence, reasoning, confidence | Yes, proposes them |
 | **Reviewer** | LLM agent | The Grader's scores, the same file and tools | `VERDICT: APPROVED` or `VERDICT: REVISE` + objection | Indirectly: a REVISE makes the Grader change them |
 | **Auditor** | LLM agent | Audit facts computed by code | Commentary in `audit_summary.md` | No |
 | **FeedbackWriter** | LLM agent | A student's final scores and reasons | The "Коментар" part of the student's feedback | No |
 | Orchestrator | code | Approved rubrics, matched submissions | One Grader+Reviewer conversation per submission, task by task | No |
-| Inspector tools | code | Excel/PDF files (read-only, sandboxed) | Facts: cell values and formulas, fonts, widths, PDF text and fonts… | No |
+| Auto-watcher | code | Submissions folder, approved rubrics | Starts a grading job for new or changed files, then waits for the teacher | No |
+| Inspector tools | code | Excel/PDF files (read-only, sandboxed) | Facts: cell values and formulas, fonts, widths, PDF text and fonts… Run once by code before the agents start (PDF text and fonts, workbook structure), and by the agents for anything more specific | No |
 | Validator | code | Rubric drafts and grading replies | Accept, or send back with the exact error | No (rejects invalid output) |
 | Audit checks / report builder | code | `audit.jsonl`, `results.jsonl`, teacher reviews | Review queue, `report.xlsx` (formulas), feedback tables | No |
-| **Teacher** | human | Drafts, flagged results | Approves rubrics; approves or changes grades | Yes, the final word |
+| **Teacher** | human | Drafts, flagged results | Edits and approves rubrics (in the UI); approves or changes grades; can stop any run | Yes, the final word |
 
 ## Reviewer vs Auditor
 
@@ -49,9 +51,14 @@ The Reviewer checks **one grade while it is being made**; the Auditor looks at *
 ## Memory: does the system learn?
 
 - **No learning.** The model's weights never change, and nothing is fine-tuned.
-- **Within a run:** the last 30 partial-credit decisions for the same task ("precedents") are put into the prompts for
-  later students, so similar work gets similar points. Tasks are graded one after another (task-major order) for this
-  reason. A resumed run rebuilds the precedents from `results.jsonl`.
+- **Within a run:** earlier decisions on the same task ("precedents") are put into the prompts for later students,
+  so similar work gets similar points.
+  - Only trustworthy decisions are used: the Reviewer approved the result, and its confidence is not low and its
+    reasoning is not "cannot verify". In the first run, such lines spread a wrong zero to most students.
+  - At most 4 per criterion are shown, the most recent ones, so every criterion has examples and full credit is
+    included.
+  - Tasks are graded one after another (task-major order) for this reason. A resumed run, and the rolling automatic
+    run, rebuild the precedents from `results.jsonl`.
 - **Each submission starts a fresh conversation.** No chat history carries over from one student to the next.
 - **Across runs:** only what the teacher made persistent, i.e. the approved rubrics, their notes and the grading
   policies in `config.yaml`. Teacher reviews are stored in `runs/<run>/teacher_reviews.jsonl` and used in the report,
@@ -66,9 +73,10 @@ Code ends every conversation; no agent decides when to stop:
 | RubricDesigner ↔ Validator | 3 attempts | Task reported as failed; no rubric is saved |
 | Grader ↔ Reviewer | 3 rounds (`max_turns = 6`); ends early only on a reply that **starts** with `VERDICT: APPROVED` | Last scores kept, flagged "Reviewer did not approve" for the teacher |
 | Agent ↔ tools | 12 tool calls per agent turn | The agent must answer with what it has |
-| Invalid scores JSON → Grader | 2 repair attempts | Submission skipped and logged; the run continues |
+| Invalid scores JSON → Grader | Code first repairs brackets the model forgot (a missing `]`) and a single evidence text instead of a list; then 2 repair attempts by the Grader | Submission skipped and logged; the run continues |
 | One model reply | 6,144 output tokens, 300 s | Long reply is cut off and marked; a call that gets no answer stops the run with a "resume" hint |
 | The run itself | Each submission graded once (task × student loop); a resumed run skips finished ones | – |
+| The teacher | **■ Stop run** in the UI writes a `STOP` file into the run folder; model calls check it every second | The run ends within about a second, keeps finished results and can be continued; automatic grading pauses until Resume |
 
 Anything unresolved is **flagged for the teacher** instead of being retried.
 
@@ -77,20 +85,63 @@ Anything unresolved is **flagged for the teacher** instead of being retried.
 - **Measured on every model call:** prompt and output tokens, seconds, and why the reply ended (`model_call_finished` in
   `audit.jsonl`). The Live tab's step log shows each call, and the totals per submission appear in the results and
   in the report's *Прозрачност* sheet.
-- **Kept down by design:**
-  - tools return compact facts instead of whole files
-  - a fresh conversation for each submission
-  - precedents capped at 30
-  - no model call for a missing file
-  - every reply capped at 6,144 tokens
-  - the round and tool-call limits above
+- **Kept down by design** (tuned for the local `qwen3.5:9b`):
+  - **Facts read by code up front:** the PDF's fonts, pages and full text, or the workbook's structure, go into
+    the first message that both agents see. Before this, about half of all model calls only opened the file, and
+    each call re-sent the whole prompt.
+  - **Only the tools that fit the file:** a PDF submission gets the 3 PDF tools, not all 10. That is about 1,000
+    prompt tokens less on every call.
+  - **The prompt cache is reused:** the Grader's and the Reviewer's prompts start with the same rubric block, and
+    the precedents come last. Ollama keeps one prompt cache, so the agents can take turns without re-reading the
+    rubric.
+  - **Fixed context:** a 24k-token context (`num_ctx`), so a long prompt is never cut silently; a call that nearly
+    fills it is flagged.
+  - **The model stays loaded** for 30 minutes (`keep_alive`).
+  - **Short evidence** (one or two facts per criterion).
+  - **Limits:** a fresh conversation for each submission; no model call for a missing file; every reply capped at
+    6,144 tokens; the round and tool-call limits above.
 - **No budget:** there is no token budget yet; a long conversation is limited only by the round and tool limits.
-- **Example:** the Cornerstone_Starter run (17 submissions) took 258 model calls, 1.46 M prompt and 91 k output tokens,
-  and about 46 minutes of model time with a local `qwen3.5:9b` model. Locally the cost is time, not money. Most prompt
-  tokens come from re-sending the growing conversation on each call.
+- **Example:** Cornerstone_Starter, local `qwen3.5:9b`, about 17–18 submissions per run:
+
+  | Run | Model calls | Prompt tokens | Output tokens | Wall time |
+  |---|---|---|---|---|
+  | First run | 258 | 1.46 M | 91 k | 74 min |
+  | After the accuracy fixes | 186 | 1.15 M | 49 k | 27 min |
+  | After the local-model optimisations | 83 | 0.49 M | 50 k | 27 min |
+
+  Locally the cost is time, not money. Writing the replies is now the bottleneck (about 38 tokens/s on this Mac):
+  model calls and prompt tokens fell by more than half, but the wall time did not. The audit trail logs the
+  milliseconds spent on loading, reading the prompt and writing for every call, so this can be measured.
 
 ## Audit trail
 
 Every step is appended to `runs/<run>/audit.jsonl` by code: each agent message, tool call and result, model call
 (with tokens and duration), validator rejection, final score and teacher decision. The UI's Live tab, the step log
 CSV export and the report are all built from this file, so what you see is exactly what happened.
+
+## Rubric editing
+In the **Rubrics** tab, **Edit** opens every criterion (id, task, points, check method, partial credit, evidence)
+and the grading notes. Criteria can be added and removed. The total is shown while typing and must equal the
+task's points.
+- **Saving** validates the rubric and keeps the previous version in `rubrics/history`. It also records the
+  changes (`rubric_edited`, e.g. "added c8, changed c4") in `rubrics/audit.jsonl`.
+- **An edit always makes the rubric a draft again.** Grading, including automatic grading, uses it only after the
+  teacher approves it again; the approval is tied to the rubric's content hash.
+
+## Automatic grading
+The web UI server (`python main.py serve`) can grade by itself. It is switched on in `config.yaml`, under
+`autorun`.
+- **Checking:** every minute it compares the submissions folder with the results in `runs/grade-auto`.
+- **What counts as new:** a submission is new if it was never graded, if its file content changed (SHA-256),
+  or if its approved rubric changed.
+- **Half-copied files:** a file must be unchanged for `settle_minutes` before it is graded.
+- **What it grades:** only tasks with a rubric the teacher approved. It never approves anything itself, and it
+  does not grade missing submissions.
+- **After grading:** it stops and waits for the teacher. Results are flagged as usual, and a macOS notification
+  and a banner in the UI say how many need review. A re-graded submission is always flagged again, and an
+  earlier teacher review of it is reset, because that review was about the old file.
+- **Stop:** ■ Stop run ends the run within about a second, through a `STOP` file the model calls check, and
+  pauses automatic grading until the teacher presses Resume.
+- **Audit trail:** every decision (`autorun_check`, `autorun_started`) is logged in `runs/grade-auto/audit.jsonl`.
+- **Starting at login:** `python main.py autostart install` adds a macOS LaunchAgent that starts the server at
+  login (`uninstall` removes it, `status` shows it). Ollama starts at login by itself.

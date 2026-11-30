@@ -1,5 +1,5 @@
 # Rubric for М3 – Volunteers list (70 points)
-# Drafted by qwen3.5:9b on 2026-11-27 11:06. Status: DRAFT, not approved.
+# Drafted by qwen3.5:9b on 2026-11-27 11:06. Status: approved 2026-11-30 20:03.
 #
 # Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 70.
 # Then approve it:   .venv/bin/python main.py approve M3_Volunteers
@@ -7,9 +7,9 @@
 task_id: M3_Volunteers
 label: М3 – Volunteers list
 total_points: 70.0
-approved: false
-approved_at: null
-approved_hash: null
+approved: true
+approved_at: '2026-11-30T20:03:37.799285'
+approved_hash: 83295bdfe881cc5d
 drafted_by: qwen3.5:9b
 drafted_at: '2026-11-27T11:06:38.377918'
 source: Module3.pdf pages 1-6

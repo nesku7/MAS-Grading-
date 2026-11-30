@@ -7,6 +7,8 @@ Results are appended to results.jsonl as they finish, so an interrupted run can 
 from __future__ import annotations
 
 import json
+import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -18,10 +20,11 @@ from pydantic import ValidationError
 import rubrics as rubric_store
 from agents.common import parse_json_reply
 from agents.grader import APPROVED, build_task_message, build_team, is_approval
-from llm import ModelTimeout
+from llm import STOP_FILE, ModelTimeout, RunStopped, stop_requested
 from audit.logger import AuditLogger, BoundLogger
 from config import Config, TaskSpec
 from models import CriterionScore, GradeDraft, Rubric, Submission, SubmissionStatus, TaskResult
+from tools.facts import facts_block
 from tools.submissions import match_submissions, sha256
 
 
@@ -55,12 +58,26 @@ def _parse_grade(text: str, rubric: Rubric) -> GradeDraft:
     return draft
 
 
+_UNVERIFIED = re.compile(r"не мога да (потвърдя|проверя)|не може да се (потвърди|провери)|cannot (verify|confirm)|"
+                         r"can't (verify|confirm)|unable to (verify|confirm)", re.IGNORECASE)
+
+
 def precedent_lines(result: TaskResult) -> list[str]:
-    """Short records of non-full-credit decisions, shown to later Grader/Reviewer turns."""
+    """Short records of decisions that later Grader/Reviewer turns should stay consistent with.
+
+    Only trustworthy decisions become precedents, because the agents copy them: the Reviewer must have
+    approved the result, and criteria with low confidence or an "I cannot verify" reasoning are left out
+    (in the first run such lines spread a wrong zero to most students). Full-credit decisions are kept too,
+    so the examples are not all deductions.
+    """
+    if not result.reviewer_approved or result.model == "none":
+        return []
     out = []
     for s in result.scores:
-        if s.points < s.max_points:
-            out.append(f"{result.student} [{s.criterion_id}] {s.points:g}/{s.max_points:g}: {s.reasoning[:220]}")
+        if s.confidence == "low" or _UNVERIFIED.search(s.reasoning):
+            continue
+        kind = "full" if s.points >= s.max_points else "partial" if s.points > 0 else "zero"
+        out.append(f"{result.student} [{s.criterion_id}] {s.points:g}/{s.max_points:g} ({kind}): {s.reasoning[:200]}")
     return out
 
 
@@ -104,11 +121,14 @@ async def grade_one(
 
     files = [sub.file, *sub.alternates]
     hashes = {f: sha256(Path(cfg.paths.submissions) / f) for f in files}
-    team, grader = build_team(rubric, precedents, cfg.language, clients.grader, clients.reviewer, max_rounds=max_rounds)
+    facts, sizes = facts_block(files)
+    log.log("facts_prepared", files=sizes, chars=len(facts))
+    team, grader = build_team(rubric, precedents, cfg.language, clients.grader, clients.reviewer, max_rounds=max_rounds,
+                              files=files)
 
     last = {"grader": "", "reviewer": ""}
     rounds, usage = 0, {"prompt_tokens": 0, "completion_tokens": 0}
-    async for item in team.run_stream(task=build_task_message(sub, task.expected_formats)):
+    async for item in team.run_stream(task=build_task_message(sub, task.expected_formats, facts)):
         if isinstance(item, AgentRunResult):
             log.log("team_finished", stop_reason=item.stop_reason)
             continue
@@ -191,7 +211,21 @@ async def grade_run(
     students: list[str] | None = None,
     task_ids: list[str] | None = None,
     progress=print,
+    only: dict[tuple[str, str], str] | None = None,
+    launched_at: float | None = None,
 ) -> RunState:
+    """Grade every (student, task) of the selection that has no result in run_dir yet.
+
+    `only` (used by automatic grading): exactly these (student, task) pairs, mapped to why ("new",
+    "re-submitted", "rubric changed"). A pair that already has a result is graded again; the new line in
+    results.jsonl replaces the old one, and an earlier teacher review of it is reset (it was about the old file).
+    `launched_at` (time.time() when the job was started): a STOP file written before it is left over from an
+    earlier Stop and is removed; one written after it is a Stop pressed while this run was starting up.
+    """
+    launched_at = time.time() if launched_at is None else launched_at
+    if only:
+        task_ids = [t.id for t in cfg.tasks if any(tid == t.id for _, tid in only)]
+        students = sorted({s for s, _ in only})
     tasks = [cfg.task(t) for t in task_ids] if task_ids else cfg.tasks
     # Fail early, listing every rubric that is not approved.
     problems, loaded = [], {}
@@ -215,36 +249,83 @@ async def grade_run(
     audit = AuditLogger(run_dir, run_id=run_dir.name)
     audit.run_started(
         config={"backend": cfg.llm.backend, "tasks": [t.id for t in tasks], "students": wanted, "resumed": resumed,
-                "rubric_hashes": {k: r.approved_hash for k, r in loaded.items()}},
+                "rubric_hashes": {k: r.approved_hash for k, r in loaded.items()},
+                **({"only": [{"student": s, "task_id": t, "reason": why} for (s, t), why in only.items()]} if only else {})},
         model=clients.model,
     )
     done = state.done()
+    stop = run_dir / STOP_FILE
+    if stop.exists() and stop.stat().st_mtime < launched_at:
+        stop.unlink()  # an old Stop must not end a resumed run
 
+    try:
+        await _grade_tasks(cfg, clients, run_dir, tasks, loaded, report, wanted, state, audit, done, progress, only)
+    except RunStopped:
+        (run_dir / STOP_FILE).unlink(missing_ok=True)
+        audit.log("run_stopped", results=len(state.results), reason="Stopped by the teacher from the UI")
+        progress(f"Stopped. {len(state.results)} result(s) are saved; continue run {run_dir.name} to finish it.")
+        _write_results_json(state)
+        raise
+    _write_results_json(state)
+    return state
+
+
+def _write_results_json(state: RunState) -> None:
+    latest = {(r.student, r.task_id): r for r in state.results}  # a re-grade replaces the earlier result
+    (state.run_dir / "results.json").write_text(
+        json.dumps([r.model_dump(mode="json") for r in latest.values()], ensure_ascii=False, indent=1), encoding="utf-8"
+    )
+
+
+def _reset_teacher_review(run_dir: Path, state: RunState, student: str, task_id: str, why: str) -> None:
+    from reviews import latest_reviews, record_review
+
+    if (student, task_id) in latest_reviews(run_dir):
+        old = next(r for r in reversed(state.results) if (r.student, r.task_id) == (student, task_id))
+        record_review(run_dir, old, "reset", comment=f"Automatic re-grade ({why}); the earlier review was about the old file.")
+
+
+async def _grade_tasks(cfg, clients, run_dir, tasks, loaded, report, wanted, state, audit, done, progress,
+                       only: dict[tuple[str, str], str] | None = None) -> None:
     for task in tasks:
         rubric = loaded[task.id]
-        precedents = [p for r in state.results if r.task_id == task.id for p in precedent_lines(r)]
+        # Precedents come from earlier results, except those being graded again (their file or rubric changed).
+        precedents = [p for r in state.results if r.task_id == task.id and (r.student, r.task_id) not in (only or {})
+                      for p in precedent_lines(r)]
         for student in wanted:
-            if (student, task.id) in done:
+            pair = (student, task.id)
+            if only is not None and pair not in only:
                 continue
+            if pair in done and only is None:
+                continue
+            if stop_requested(run_dir):
+                raise RunStopped("Stopped by the teacher.")
             sub = report.get(student, task.id)
             log = audit.bind(student=student, task_id=task.id)
+            regrade = only is not None and pair in done
+            if regrade:
+                _reset_teacher_review(run_dir, state, student, task.id, only[pair])
             try:
                 result = await grade_one(cfg, task, rubric, sub, log, clients, precedents)
-            except ModelTimeout as e:
+            except Exception as e:
+                # AutoGen runs the agents in its own task and re-raises their errors as RuntimeError("<Type>: ..."),
+                # so a Stop or a timeout from inside a model call arrives wrapped. Recognise both.
+                if isinstance(e, RunStopped) or stop_requested(run_dir) or str(e).startswith("RunStopped"):
+                    raise RunStopped("Stopped by the teacher.") from e
+                if isinstance(e, ModelTimeout) or str(e).startswith("ModelTimeout"):
+                    e = ModelTimeout(str(e))
+                else:
+                    log.log("grading_failed", error=f"{type(e).__name__}: {e}")  # one bad submission must not stop the run
+                    progress(f"  ✗ {student:<10} {task.id:<24} FAILED: {e}")
+                    continue
                 # The model server stopped answering; every next call would wait just as long. Stop here:
                 # results so far are saved and the run can be resumed once the server is healthy again.
                 log.log("grading_failed", error=str(e), stops_run=True)
                 raise RuntimeError(f"{e} Ollama is probably stuck: quit and reopen it, then resume run {run_dir.name}.") from e
-            except Exception as e:  # one bad submission (invalid reply, tool error, ...) must not stop the run
-                log.log("grading_failed", error=f"{type(e).__name__}: {e}")
-                progress(f"  ✗ {student:<10} {task.id:<24} FAILED: {e}")
-                continue
+            if regrade:
+                result.needs_human_review = True
+                result.review_reasons.append(f"Graded again automatically ({only[pair]}); please review it again.")
             state.add(result)
             precedents.extend(precedent_lines(result))
             flag = "  needs review" if result.needs_human_review else ""
             progress(f"  {student:<10} {task.id:<24} {result.points:>5g} / {result.max_points:g}{flag}")
-
-    (run_dir / "results.json").write_text(
-        json.dumps([r.model_dump(mode="json") for r in state.results], ensure_ascii=False, indent=1), encoding="utf-8"
-    )
-    return state

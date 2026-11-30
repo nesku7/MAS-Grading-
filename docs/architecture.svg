@@ -4,7 +4,7 @@
 <rect x="32" y="286" width="730" height="354" rx="12" fill="#fafbfc" stroke="#d0d5dd"/>
 <rect x="32" y="664" width="730" height="271" rx="12" fill="#fafbfc" stroke="#d0d5dd"/>
 <text x="32" y="48" font-size="20" font-weight="bold" fill="#1d2330" text-anchor="start">Autograder — agents, roles and communication</text>
-<text x="32" y="68" font-size="10.5" font-weight="normal" fill="#5b6475" text-anchor="start">5 LLM agents judge; code inspects the files, validates, stops every loop and writes the report; the teacher has the last word.</text>
+<text x="32" y="68" font-size="10.5" font-weight="normal" fill="#5b6475" text-anchor="start">5 LLM agents judge; code reads the files, validates, stops every loop and writes the report; the teacher has the last word.</text>
 <rect x="32" y="80" width="16" height="11" rx="3" fill="#e8eefc" stroke="#2f5bd3"/>
 <text x="54" y="89" font-size="10" font-weight="normal" fill="#1d2330" text-anchor="start">LLM agent</text>
 <rect x="126.4" y="80" width="16" height="11" rx="3" fill="#eef1f5" stroke="#677084"/>
@@ -27,7 +27,10 @@
 <text x="397" y="207" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">points = total?</text>
 <rect x="485.0" y="170.0" width="118" height="50" rx="25.0" fill="#e5f5ec" stroke="#1d8a4e" stroke-width="1.6"/>
 <text x="544" y="192" font-size="12" font-weight="bold" fill="#1d2330" text-anchor="middle">Teacher</text>
-<text x="544" y="207" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">approves the rubric</text>
+<text x="544" y="207" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">edits · approves</text>
+<path d="M544,220 Q470,250 397,228" fill="none" stroke="#1d8a4e" stroke-width="1.5"/>
+<polygon points="397.0,228.0 405.7,226.9 403.6,233.8" fill="#1d8a4e"/>
+<text x="470" y="252" font-size="9" font-weight="normal" fill="#1d8a4e" text-anchor="middle">edit → draft again (old version kept)</text>
 <rect x="632.0" y="170.0" width="118" height="50" rx="14" fill="#fdf1dc" stroke="#a86200" stroke-width="1.6"/>
 <text x="691" y="192" font-size="12" font-weight="bold" fill="#1d2330" text-anchor="middle">Approved rubric</text>
 <text x="691" y="207" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">+ grading policies</text>
@@ -53,6 +56,12 @@
 <rect x="44.0" y="395.0" width="110" height="50" rx="8" fill="#eef1f5" stroke="#677084" stroke-width="1.6"/>
 <text x="99" y="417" font-size="12" font-weight="bold" fill="#1d2330" text-anchor="middle">Orchestrator</text>
 <text x="99" y="432" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">code · student × task</text>
+<rect x="34.0" y="317.0" width="130" height="42" rx="21.0" fill="#eef1f5" stroke="#677084" stroke-width="1.6"/>
+<text x="99" y="335" font-size="12" font-weight="bold" fill="#1d2330" text-anchor="middle">Start</text>
+<text x="99" y="350" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">teacher · or auto-watcher</text>
+<path d="M99,359 L99,395" fill="none" stroke="#4b5563" stroke-width="1.5"/>
+<polygon points="99.0,395.0 95.4,387.0 102.6,387.0" fill="#4b5563"/>
+<text x="104" y="380" font-size="8.5" font-weight="normal" fill="#5b6475" text-anchor="start">new / changed files</text>
 <rect x="236.0" y="395.0" width="118" height="50" rx="8" fill="#e8eefc" stroke="#2f5bd3" stroke-width="1.6"/>
 <text x="295" y="417" font-size="12" font-weight="bold" fill="#1d2330" text-anchor="middle">Grader</text>
 <text x="295" y="432" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">LLM · scores + evidence</text>
@@ -62,16 +71,16 @@
 <polygon points="680,387.0 736.0,420 680,453.0 624.0,420" fill="#eef1f5" stroke="#677084" stroke-width="1.6"/>
 <text x="680" y="417" font-size="12" font-weight="bold" fill="#1d2330" text-anchor="middle">Validator</text>
 <text x="680" y="432" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">complete &amp; valid?</text>
-<rect x="337.0" y="541.0" width="128" height="50" rx="8" fill="#eef1f5" stroke="#677084" stroke-width="1.6"/>
+<rect x="331.0" y="541.0" width="140" height="50" rx="8" fill="#eef1f5" stroke="#677084" stroke-width="1.6"/>
 <text x="401" y="563" font-size="12" font-weight="bold" fill="#1d2330" text-anchor="middle">Inspector tools</text>
-<text x="401" y="578" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">10 Python tools · read-only</text>
+<text x="401" y="578" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">read-only · run first by code</text>
 <rect x="161.0" y="541.0" width="118" height="50" rx="14" fill="#fdf1dc" stroke="#a86200" stroke-width="1.6"/>
 <text x="220" y="563" font-size="12" font-weight="bold" fill="#1d2330" text-anchor="middle">Student file</text>
 <text x="220" y="578" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">xlsx · xls · csv · pdf</text>
-<text x="401" y="606" font-size="9.5" font-weight="normal" fill="#5b6475" text-anchor="middle">≤ 12 tool calls per agent turn</text>
+<text x="401" y="606" font-size="9.5" font-weight="normal" fill="#5b6475" text-anchor="middle">facts up front; agents ask for more (≤ 12 tool calls per turn)</text>
 <path d="M154,420 L236,420" fill="none" stroke="#4b5563" stroke-width="1.5"/>
 <polygon points="236.0,420.0 228.0,423.6 228.0,416.4" fill="#4b5563"/>
-<text x="195" y="398" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">submission,</text>
+<text x="195" y="398" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">file facts (code),</text>
 <text x="195" y="409" font-size="9" font-weight="normal" fill="#5b6475" text-anchor="middle">rubric, precedents</text>
 <path d="M354,420 L448,420" fill="none" stroke="#4b5563" stroke-width="1.5"/>
 <polygon points="448.0,420.0 440.0,423.6 440.0,416.4" fill="#4b5563"/>
@@ -148,11 +157,12 @@
 <rect x="32" y="950" width="730" height="40" rx="10" fill="#fdf1dc" stroke="#a86200"/>
 <text x="397" y="968" font-size="10.5" font-weight="bold" fill="#1d2330" text-anchor="middle">audit.jsonl — every phase appends every agent message, tool call, model call (tokens, seconds) and decision</text>
 <text x="397" y="982" font-size="9.5" font-weight="normal" fill="#5b6475" text-anchor="middle">written by code, not reported by the agents; the Live tab, the step log and the report are built from it</text>
-<rect x="32" y="1002" width="730" height="92" rx="10" fill="#eef1f5" stroke="#677084"/>
+<rect x="32" y="1002" width="730" height="104" rx="10" fill="#eef1f5" stroke="#677084"/>
 <text x="46" y="1021" font-size="12" font-weight="bold" fill="#1d2330" text-anchor="start">Stopping rules — enforced by code, never by an agent</text>
-<text x="46" y="1040" font-size="9.8" font-weight="normal" fill="#1d2330" text-anchor="start">RubricDesigner ≤ 3 attempts  ·  Grader ↔ Reviewer ≤ 3 rounds (stops only on a reply that starts with “VERDICT: APPROVED”)</text>
-<text x="46" y="1055" font-size="9.8" font-weight="normal" fill="#1d2330" text-anchor="start">≤ 12 tool calls per agent turn  ·  ≤ 2 repairs of invalid scores  ·  each model reply ≤ 6,144 tokens and ≤ 300 s</text>
-<text x="46" y="1070" font-size="9.8" font-weight="normal" fill="#1d2330" text-anchor="start">Each submission is graded once per run; a resumed run skips finished ones. Anything unresolved is flagged for the teacher.</text>
-<text x="46" y="1085" font-size="9.8" font-weight="normal" fill="#1d2330" text-anchor="start">Memory: no learning between runs; within a run the last 30 partial-credit decisions of the task are shown as precedents.</text>
-<text x="762" y="1110" font-size="8.5" font-weight="normal" fill="#5b6475" text-anchor="end">Autograder · docs/architecture.svg · A4</text>
+<text x="46" y="1038" font-size="9.8" font-weight="normal" fill="#1d2330" text-anchor="start">RubricDesigner ≤ 3 attempts  ·  Grader ↔ Reviewer ≤ 3 rounds (stops only on a reply that starts with “VERDICT: APPROVED”)</text>
+<text x="46" y="1052" font-size="9.8" font-weight="normal" fill="#1d2330" text-anchor="start">≤ 12 tool calls per agent turn  ·  ≤ 2 repairs of invalid scores  ·  each model reply ≤ 6,144 tokens and ≤ 300 s</text>
+<text x="46" y="1066" font-size="9.8" font-weight="normal" fill="#1d2330" text-anchor="start">Each submission is graded once per run; a resumed run skips finished ones. Anything unresolved is flagged for the teacher.</text>
+<text x="46" y="1080" font-size="9.8" font-weight="normal" fill="#1d2330" text-anchor="start">■ Stop run (UI) ends a run within ~1 s via a STOP file checked during model calls; automatic grading then pauses.</text>
+<text x="46" y="1094" font-size="9.8" font-weight="normal" fill="#1d2330" text-anchor="start">Memory: no learning between runs; within a run ≤ 4 reviewer-approved decisions per criterion are shown as precedents.</text>
+<text x="762" y="1118" font-size="8.5" font-weight="normal" fill="#5b6475" text-anchor="end">Autograder · docs/architecture.svg · A4</text>
 </svg>

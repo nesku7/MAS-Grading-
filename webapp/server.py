@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -18,17 +19,22 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from pydantic import BaseModel
 
+import autorun
 import pipeline
 import rubrics as rubric_store
 import reviews as review_store
 from audit import logger as audit_logger
+from audit.logger import AuditLogger
 from audit.checks import load_events, load_results, run_checks
 from config import Config
+from llm import STOP_FILE, RunStopped
 from tools import sandbox
 from tools.submissions import match_submissions
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BUFFER = 6000
+WATCH_ACTIVE_S = 120   # an audit file written to within this many seconds counts as a run in progress
+WATCH_IDLE_S = 900     # a followed run with no new line for this long is shown as stopped
 
 
 @dataclass
@@ -41,6 +47,9 @@ class Job:
     finished: str | None = None
     result: dict | None = None
     error: str | None = None
+    external: bool = False  # a run started outside the UI (e.g. from the command line), followed via its audit file
+    run: str | None = None
+    auto: bool = False  # started by the AutoGrader (new or re-submitted files), not by a click
 
 
 class ReviewRequest(BaseModel):
@@ -50,6 +59,11 @@ class ReviewRequest(BaseModel):
     points: dict[str, float] = {}
     notes: dict[str, str] = {}
     comment: str = ""
+
+
+class RubricEdit(BaseModel):
+    criteria: list[dict]
+    notes: list[str] = []
 
 
 class JobRequest(BaseModel):
@@ -72,6 +86,7 @@ class Hub:
         self.seq = 0
         self.subscribers: set[asyncio.Queue] = set()
         self.loop: asyncio.AbstractEventLoop | None = None
+        self.own_runs: set[str] = set()  # runs this process writes; the outside-run watcher must not follow them
 
     def publish(self, record: dict) -> None:
         self.seq += 1
@@ -84,6 +99,10 @@ class Hub:
 
     def on_audit(self, record: dict) -> None:
         # Called synchronously from AuditLogger.log, on the server's event loop thread.
+        if record.get("run_dir"):
+            self.own_runs.add(record["run_dir"])
+            if self.job and self.job.status == "running" and not self.job.external:
+                self.job.run = record["run_dir"]  # the run folder this job writes (Stop puts its STOP file there)
         if self.job and self.job.status == "running":
             self.publish(record)
 
@@ -92,6 +111,205 @@ class Hub:
 
     def job_event(self) -> None:
         self.publish({"event": "job", "job": asdict(self.job) if self.job else None})
+
+
+class ExternalRunWatcher:
+    """Follows a run that another process is writing (e.g. `main.py grade` in a terminal).
+
+    The UI's live view normally gets events from the AuditLogger in this process. A run started elsewhere
+    only exists as its audit.jsonl, so we tail that file and publish its lines the same way: the agent flow,
+    step log and Now panel then work for it too.
+    """
+
+    def __init__(self, cfg: Config, hub: "Hub") -> None:
+        self.cfg, self.hub = cfg, hub
+        self.path: Path | None = None
+        self.offset = 0
+        self.last_growth = 0.0
+        self.job_ids = 0
+
+    def _candidate(self) -> Path | None:
+        now = datetime.now().timestamp()
+        best = None
+        for f in self.cfg.paths.runs.glob("*/audit.jsonl"):
+            try:
+                m = f.stat().st_mtime
+            except OSError:
+                continue
+            if f.parent.name in self.hub.own_runs:
+                continue  # written by this server (a UI or automatic job), not by another process
+            if now - m < WATCH_ACTIVE_S and (best is None or m > best[0]):
+                best = (m, f)
+        return best[1] if best else None
+
+    def _read_new(self) -> list[dict]:
+        with self.path.open("rb") as fh:
+            fh.seek(self.offset)
+            chunk = fh.read()
+        end = chunk.rfind(b"\n")
+        if end < 0:
+            return []
+        self.offset += end + 1
+        out = []
+        for line in chunk[: end + 1].decode("utf-8", errors="replace").splitlines():
+            if line.strip():
+                try:
+                    out.append(json.loads(line) | {"run_dir": self.path.parent.name})
+                except json.JSONDecodeError:
+                    pass
+        return out
+
+    def tick(self) -> None:
+        hub = self.hub
+        if hub.task and not hub.task.done():
+            return  # a job started in the UI is running; its events arrive directly
+        following = hub.job is not None and hub.job.external and hub.job.status == "running"
+        if not following:
+            cand = self._candidate()
+            if cand is None or (self.path == cand and hub.job and hub.job.external):
+                return  # nothing new, or the run we already showed as finished
+            first = cand.open(encoding="utf-8").readline()
+            try:
+                started = json.loads(first)
+            except json.JSONDecodeError:
+                return
+            if started.get("event") != "run_started":
+                return
+            kind = (started.get("config") or {}).get("job") or cand.parent.name.split("-", 1)[0]
+            self.path, self.offset, self.last_growth = cand, 0, datetime.now().timestamp()
+            self.job_ids += 1
+            hub.buffer.clear()
+            hub.job = Job(id=-self.job_ids, type=kind, params={"run": cand.parent.name}, external=True, run=cand.parent.name,
+                          started=started.get("ts", "")[:19])
+            hub.job_event()
+            hub.say(f"Following {cand.parent.name}, started outside the UI (read from its audit trail).")
+        new = self._read_new()
+        if new:
+            self.last_growth = datetime.now().timestamp()
+        for rec in new:
+            hub.publish(rec)
+            ev = rec.get("event")
+            if ev in ("job_finished", "run_stopped") or (ev == "grading_failed" and rec.get("stops_run")):
+                hub.job.status = {"job_finished": "done", "run_stopped": "cancelled"}.get(ev, "failed")
+                hub.job.error = rec.get("error") if hub.job.status == "failed" else None
+                hub.job.finished = rec.get("ts", "")[:19]
+                hub.job_event()
+                return
+        if datetime.now().timestamp() - self.last_growth > WATCH_IDLE_S:
+            hub.job.status, hub.job.error = "failed", f"No new step for {WATCH_IDLE_S // 60} min: the process may have stopped."
+            hub.job.finished = datetime.now().isoformat(timespec="seconds")
+            hub.job_event()
+
+
+def notify(title: str, message: str) -> None:
+    """macOS notification (Notification Center). Silently skipped where osascript is not available."""
+    import subprocess
+
+    def q(s: str) -> str:
+        return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+    try:
+        subprocess.run(["osascript", "-e", f"display notification {q(message)} with title {q(title)}"],
+                       timeout=5, check=False, capture_output=True)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+class AutoGrader:
+    """Starts a grading job by itself when new or re-submitted files appear (see autorun.py).
+
+    It only grades: with approved rubrics, into one rolling run, and then waits for the teacher (results are
+    flagged as usual; the report and feedback are built by the teacher). It never starts while another job or an
+    outside run is active, never starts Ollama, and every decision is written to the auto run's audit trail.
+    """
+
+    def __init__(self, cfg: Config, hub: "Hub", launch, health) -> None:
+        self.cfg, self.hub, self.launch, self.health = cfg, hub, launch, health
+        self.enabled = cfg.autorun.enabled
+        self.paused = False
+        self.last_check: float = 0.0
+        self.status = "starting" if self.enabled else "off (autorun.enabled in config.yaml)"
+        self.scan: autorun.Scan | None = None
+        self._last_logged: str | None = None
+
+    def busy(self) -> bool:
+        return bool((self.hub.task and not self.hub.task.done())
+                    or (self.hub.job and self.hub.job.external and self.hub.job.status == "running"))
+
+    def state(self) -> dict:
+        s = self.scan
+        return {"enabled": self.enabled, "paused": self.paused, "status": self.status,
+                "last_check": datetime.fromtimestamp(self.last_check).isoformat(timespec="seconds") if self.last_check else None,
+                "poll_seconds": self.cfg.autorun.poll_seconds, "settle_minutes": self.cfg.autorun.settle_minutes,
+                "run": self.cfg.autorun.run_name,
+                "ready": [asdict(p) for p in s.ready] if s else [], "settling": [asdict(p) for p in s.settling] if s else [],
+                "waiting_for_rubric": s.waiting_for_rubric if s else {}}
+
+    def _log(self, event: str, **data) -> None:
+        AuditLogger(autorun.auto_run_dir(self.cfg), run_id=self.cfg.autorun.run_name).log(event, **data)
+
+    async def tick(self, now: float | None = None) -> None:
+        now = time.time() if now is None else now
+        if not self.enabled or self.paused:
+            self.status = "paused" if self.paused else self.status
+            return
+        if self.busy():
+            if not (self.hub.job and self.hub.job.auto):
+                self.status = "waiting: another job is running"
+            return
+        if now - self.last_check < self.cfg.autorun.poll_seconds:
+            return
+        self.last_check = now
+        scan = await asyncio.to_thread(autorun.scan, self.cfg, now)
+        self.scan = scan
+        summary = scan.summary()
+        if summary != self._last_logged:  # log changes only, not every minute
+            self._log("autorun_check", summary=summary, ready=len(scan.ready), settling=len(scan.settling),
+                      waiting_for_rubric=scan.waiting_for_rubric)
+            self._last_logged = summary
+        if not scan.ready:
+            self.status = f"watching · {summary}"
+            return
+        h = await self.health()
+        if h.get("ok") is False:
+            self.status = f"{len(scan.ready)} ready, but the model is not available: {h.get('message')} – waiting"
+            return
+        self._log("autorun_started", pairs=[{"student": p.student, "task_id": p.task_id, "reason": p.reason}
+                                            for p in scan.ready])
+        self.status = f"grading {len(scan.ready)} submission(s)"
+        self.launch(scan.pairs)
+
+    def finished(self, job: "Job") -> None:
+        """Called when an automatic job ends: notify the teacher and show a banner in the UI."""
+        info = (job.result or {}).get("auto") or {}
+        if job.status == "done":
+            msg = f"{info.get('graded', 0)} graded, {info.get('flagged', 0)} need your review."
+        elif job.status == "cancelled":
+            # Otherwise the next check would start the same work again at once. The teacher resumes it.
+            self.paused = True
+            msg = "Stopped. Finished results are kept; automatic grading is paused until you press Resume."
+        else:
+            msg = f"Failed: {job.error}"
+        self.status = "paused" if self.paused else f"watching · last automatic run: {msg}"
+        self.hub.publish({"event": "autorun_finished", "status": job.status, "message": msg, "run_dir": self.cfg.autorun.run_name,
+                          "ts": datetime.now().isoformat(timespec="milliseconds"), **info})
+        if self.cfg.autorun.notify:
+            notify("Autograder", msg)
+
+
+def _count_results(path: Path) -> int:
+    """Graded (student, task) pairs; a re-grade replaces an earlier line, so it is not counted twice."""
+    if not path.exists():
+        return 0
+    pairs = set()
+    for line in path.open(encoding="utf-8"):
+        if line.strip():
+            try:
+                r = json.loads(line)
+                pairs.add((r.get("student"), r.get("task_id")))
+            except json.JSONDecodeError:
+                pass
+    return len(pairs)
 
 
 def _safe_run_dir(cfg: Config, name: str) -> Path:
@@ -107,6 +325,34 @@ def create_app(cfg: Config) -> FastAPI:
     audit_logger.add_listener(hub.on_audit)
     app = FastAPI(title="Autograder")
     job_counter = {"n": 0}
+    watcher = ExternalRunWatcher(cfg, hub)
+    app.state.watcher = watcher
+
+    def launch_auto(pairs: dict) -> None:
+        run_dir = autorun.auto_run_dir(cfg)
+        run_dir.mkdir(parents=True, exist_ok=True)
+        hub.own_runs.add(run_dir.name)
+        _launch("grade", pipeline.grade(cfg, resume=run_dir, say=hub.say, only=pairs),
+                {"type": "grade", "auto": True, "submissions": len(pairs)}, auto=True)
+
+    autograder = AutoGrader(cfg, hub, launch_auto, lambda: health())
+    app.state.autograder = autograder
+
+    @app.on_event("startup")
+    async def _watch_external_runs() -> None:
+        async def loop() -> None:
+            while True:
+                try:
+                    watcher.tick()
+                except Exception as e:  # noqa: BLE001 - never let the watcher kill the server
+                    hub.say(f"Run watcher error: {type(e).__name__}: {e}")
+                try:
+                    await autograder.tick()
+                except Exception as e:  # noqa: BLE001
+                    autograder.status = f"error: {type(e).__name__}: {e}"
+                await asyncio.sleep(1)
+
+        app.state.watch_task = asyncio.create_task(loop())
 
     # ------------------------------------------------------------------ pages & state
     @app.get("/", response_class=HTMLResponse)
@@ -177,6 +423,22 @@ def create_app(cfg: Config) -> FastAPI:
         status = dict(rubric_store.status(cfg)).get(task_id)
         return {"rubric": r.model_dump(mode="json"), "status": status, "path": str(rubric_store.rubric_path(cfg, task_id))}
 
+    @app.put("/api/rubrics/{task_id}")
+    def edit_rubric(task_id: str, req: RubricEdit) -> dict:
+        try:
+            cfg.task(task_id)
+            r, changes = rubric_store.edit_rubric(cfg, task_id, req.criteria, req.notes)
+        except KeyError:
+            raise HTTPException(404, f"Unknown task {task_id}")
+        except FileNotFoundError as e:
+            raise HTTPException(404, str(e))
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        audit_logger.AuditLogger(cfg.paths.rubrics).log(
+            "rubric_edited", task_id=task_id, changes=changes, criteria=len(r.criteria), total=r.total_points,
+            via="web UI", rubric=r.model_dump(mode="json"))
+        return {"ok": True, "changes": changes, "status": dict(rubric_store.status(cfg)).get(task_id)}
+
     @app.post("/api/rubrics/{task_id}/approve")
     def approve_rubric(task_id: str) -> dict:
         try:
@@ -194,6 +456,8 @@ def create_app(cfg: Config) -> FastAPI:
     async def start_job(req: JobRequest) -> dict:
         if hub.task and not hub.task.done():
             raise HTTPException(409, "A job is already running")
+        if hub.job and hub.job.external and hub.job.status == "running":
+            raise HTTPException(409, f"{hub.job.run} (started outside the UI) is still running; wait until it finishes")
         if req.type == "grade":
             for tid in req.tasks or [t.id for t in cfg.tasks]:
                 try:
@@ -211,29 +475,62 @@ def create_app(cfg: Config) -> FastAPI:
         else:
             raise HTTPException(422, f"Unknown job type {req.type!r}")
 
+        return asdict(_launch(req.type, coro, req.model_dump(exclude_none=True)))
+
+    def _launch(job_type: str, coro, params: dict, auto: bool = False) -> Job:
         job_counter["n"] += 1
         hub.buffer.clear()
-        hub.job = Job(id=job_counter["n"], type=req.type, params=req.model_dump(exclude_none=True))
+        job = hub.job = Job(id=job_counter["n"], type=job_type, params=params, auto=auto,
+                            run=cfg.autorun.run_name if auto else None)
         hub.job_event()
 
         async def runner() -> None:
             try:
-                hub.job.result = await coro
-                hub.job.status = "done"
-            except asyncio.CancelledError:
-                hub.job.status = "cancelled"
+                job.result = await coro
+                job.status = "done"
+            except (asyncio.CancelledError, RunStopped):
+                job.status = "cancelled"
             except Exception as e:  # noqa: BLE001 - shown in the UI
-                hub.job.status, hub.job.error = "failed", f"{type(e).__name__}: {e}"
-            hub.job.finished = datetime.now().isoformat(timespec="seconds")
+                job.status, job.error = "failed", f"{type(e).__name__}: {e}"
+            job.finished = datetime.now().isoformat(timespec="seconds")
             hub.job_event()
+            if auto:
+                autograder.finished(job)
 
         hub.task = asyncio.create_task(runner())
-        return asdict(hub.job)
+        return job
+
+    @app.get("/api/autorun")
+    def autorun_state() -> dict:
+        return autograder.state()
+
+    @app.post("/api/autorun/{action}")
+    def autorun_toggle(action: str) -> dict:
+        if action not in ("pause", "resume"):
+            raise HTTPException(404, "Use pause or resume")
+        if not autograder.enabled:
+            raise HTTPException(409, "Automatic grading is off: set autorun.enabled: true in config.yaml and restart")
+        autograder.paused = action == "pause"
+        autograder.status = "paused" if autograder.paused else "watching"
+        autograder.last_check = 0.0  # resume -> check right away
+        return autograder.state()
 
     @app.post("/api/jobs/cancel")
     async def cancel_job() -> dict:
+        if hub.job and hub.job.external and hub.job.status == "running":
+            # Another process runs it: ask it to stop through a STOP file in the run folder. It checks the file
+            # before each submission and every second during a model call.
+            (_safe_run_dir(cfg, hub.job.run) / STOP_FILE).write_text(datetime.now().isoformat(timespec="seconds"))
+            hub.say(f"Stop requested for {hub.job.run}; it stops within a few seconds. Finished results are kept.")
+            return {"ok": True, "external": True}
         if not hub.task or hub.task.done():
             raise HTTPException(409, "No job is running")
+        if hub.job and hub.job.type == "grade" and hub.job.run:
+            # Cancelling our task does not reach the model call: AutoGen runs the agents in its own task. The STOP
+            # file is checked inside every model call (each second), so the run ends within about a second.
+            (cfg.paths.runs / hub.job.run / STOP_FILE).write_text(datetime.now().isoformat(timespec="seconds"))
+            hub.say("Stopping… finished results are kept; the run can be continued later.")
+            return {"ok": True}
         hub.say("Cancelling… finished results are kept; a grading run can be resumed.")
         hub.task.cancel()
         return {"ok": True}
@@ -273,7 +570,7 @@ def create_app(cfg: Config) -> FastAPI:
             results = d / "results.jsonl"
             out.append({
                 "name": d.name, "kind": kind,
-                "results": sum(1 for _ in results.open(encoding="utf-8")) if results.exists() else 0,
+                "results": _count_results(results),
                 "has_report": (d / "report.xlsx").exists(),
             })
         return out

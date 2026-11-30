@@ -43,3 +43,12 @@ def pdf_tools() -> list[FunctionTool]:
 
 def grading_tools() -> list[FunctionTool]:
     return excel_tools() + pdf_tools()
+
+
+def tools_for_files(files: list[str]) -> list[FunctionTool]:
+    """Only the tools that fit the submitted file types. A PDF submission does not need the 7 workbook tools:
+    their schemas cost ~1k prompt tokens on every model call and a small model sometimes calls them on a PDF."""
+    from tools.facts import kind
+
+    kinds = {kind(f) for f in files}
+    return (excel_tools() if "spreadsheet" in kinds else []) + (pdf_tools() if "pdf" in kinds else []) or grading_tools()
