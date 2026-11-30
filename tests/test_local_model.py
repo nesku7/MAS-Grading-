@@ -174,3 +174,23 @@ def test_grade_run_stops_cleanly_and_can_be_resumed(tmp_path, monkeypatch):
         pass
     assert not (run / "STOP").exists() and '"event": "run_stopped"' in (run / "audit.jsonl").read_text(encoding="utf-8")
     assert (run / "results.json").exists()
+
+
+def test_bracketed_criterion_ids_are_accepted_without_a_repair():
+    from grading import _parse_grade
+
+    rubric = Rubric(task_id="T", label="T", total_points=2, criteria=[
+        {"id": "c1", "description": "d", "points": 1, "check_method": "m"},
+        {"id": "c2", "description": "d", "points": 1, "check_method": "m"}])
+    reply = ('{"scores": [{"criterion_id": "[c1]", "points": 1, "max_points": 1, "evidence": ["a"], "reasoning": "r"},'
+             ' {"criterion_id": " C2 ", "points": 0, "max_points": 1, "evidence": [], "reasoning": "r"}], "summary": "s"}')
+    assert [s.criterion_id for s in _parse_grade(reply, rubric).scores] == ["c1", "c2"]
+
+
+def test_only_id_spelling_rejections_are_recognised():
+    from audit.checks import _only_id_spelling
+
+    ids = "criterion c1 must have exactly one score (found 0); unknown criterion id '[c1]'; valid ids: ['c1', 'c2']"
+    assert _only_id_spelling(ids)
+    assert not _only_id_spelling(ids + "; c2: points awarded without evidence")
+    assert not _only_id_spelling("c1: max_points must be 1, not 2")

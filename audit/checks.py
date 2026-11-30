@@ -109,6 +109,33 @@ class AuditFindings:
         return [i for i in self.issues if i.student == student and i.task_id == task_id]
 
 
+_ID_ERRORS = re.compile(r"criterion (\S+) must have exactly one score \(found 0\)|unknown criterion id '\[?([^'\]]+)\]?'; "
+                        r"valid ids: \[[^\]]*\]")
+
+
+def _only_id_spelling(error: str) -> bool:
+    """True if a validator rejection was only about ids spelled like "[c1]" (code now normalises them)."""
+    missing = set(re.findall(r"criterion (\S+) must have exactly one score \(found 0\)", error))
+    unknown = {u.strip().strip("[]").strip() for u in re.findall(r"unknown criterion id '([^']+)'", error)}
+    rest = _ID_ERRORS.sub("", error).replace(";", "").strip()
+    return bool(missing) and missing == unknown and not rest
+
+
+def _facts_text(cfg: Config, r) -> str:
+    """The facts the agents were given for this result, read again from the same files (deterministic).
+    Empty if a file changed since grading (its hash differs) or cannot be read."""
+    from tools.facts import facts_block
+    from tools.submissions import sha256
+
+    files = list(r.files_sha256)
+    try:
+        if not files or any(sha256(Path(cfg.paths.submissions) / f) != h for f, h in r.files_sha256.items()):
+            return ""
+        return facts_block(files)[0]
+    except Exception:  # noqa: BLE001 - grounding then uses the agents' own tool results only
+        return ""
+
+
 def run_checks(cfg: Config, run_dir: Path, students: list[str] | None = None) -> AuditFindings:
     events = load_events(run_dir)
     results = load_results(run_dir)
@@ -118,9 +145,15 @@ def run_checks(cfg: Config, run_dir: Path, students: list[str] | None = None) ->
     errors: Counter = Counter()
     usage: dict[tuple, dict] = {}
     failed: dict[tuple, str] = {}
+    with_facts: set[tuple] = set()  # submissions whose file facts code read and gave to both agents
+    rejections: dict[tuple, list[str]] = defaultdict(list)  # validator errors before a JSON repair
     for e in events:
         key = (e.get("student"), e.get("task_id"))
         mt = e.get("message_type")
+        if e.get("event") == "facts_prepared":
+            with_facts.add(key)
+        elif e.get("event") == "grade_rejected":
+            rejections[key].append(e.get("error", ""))
         if mt == "ToolCallRequestEvent":
             calls[(*key, e.get("source"))] += len(e.get("content") or [])
         elif mt == "ToolCallExecutionEvent":
@@ -138,7 +171,10 @@ def run_checks(cfg: Config, run_dir: Path, students: list[str] | None = None) ->
     for r in results:
         key = (r.student, r.task_id)
         llm = r.model != "none"
-        text = "\n".join(tool_text.get(key, []))
+        facts = key in with_facts and _facts_text(cfg, r)
+        # Evidence may quote the facts code read up front (PDF text and fonts, workbook structure) as well as the
+        # agents' own tool results: both are tool output, read by code, not by the model.
+        text = "\n".join(tool_text.get(key, []) + ([facts] if facts else []))
         a = ResultAudit(
             student=r.student, task_id=r.task_id, points=r.points, max_points=r.max_points,
             grader_tool_calls=calls[(*key, "grader")], reviewer_tool_calls=calls[(*key, "reviewer")],
@@ -157,18 +193,32 @@ def run_checks(cfg: Config, run_dir: Path, students: list[str] | None = None) ->
                     a.evidence_checked += 1
                     if not g:
                         a.evidence_ungrounded.append(f"[{s.criterion_id}] {ev}")
-            if a.grader_tool_calls == 0:
+            if a.grader_tool_calls == 0 and not facts:
                 issues.append(Issue("high", r.student, r.task_id, "Grader made no tool calls: scores are not based on inspected facts."))
             if a.evidence_ungrounded:
                 issues.append(Issue("high", r.student, r.task_id,
                                     f"{len(a.evidence_ungrounded)} evidence item(s) not found in any tool output: "
                                     + "; ".join(a.evidence_ungrounded[:3])))
             if r.reviewer_approved and a.reviewer_tool_calls == 0:
-                issues.append(Issue("medium", r.student, r.task_id,
-                                    "Reviewer approved without any tool calls of its own (not independently verified)."))
+                if facts:
+                    issues.append(Issue("info", r.student, r.task_id, "Reviewer approved after checking the scores against "
+                                        "the file facts read by code (no extra tool calls needed)."))
+                else:
+                    issues.append(Issue("medium", r.student, r.task_id,
+                                        "Reviewer approved without any tool calls of its own (not independently verified)."))
             if a.tool_errors:
-                issues.append(Issue("medium", r.student, r.task_id, f"{a.tool_errors} tool call(s) returned errors."))
+                total_calls = a.grader_tool_calls + a.reviewer_tool_calls
+                if a.tool_errors >= total_calls:  # nothing worked: the scores rest on no tool result
+                    issues.append(Issue("medium", r.student, r.task_id, f"All {a.tool_errors} tool call(s) returned errors."))
+                else:  # e.g. a guessed sheet name; the error lists the real sheets and the agent continued
+                    issues.append(Issue("info", r.student, r.task_id,
+                                        f"{a.tool_errors} of {total_calls} tool call(s) returned errors; the agents continued."))
         for reason in r.review_reasons:
+            if reason.startswith("Scores JSON was repaired") and rejections.get(key) and all(
+                    _only_id_spelling(err) for err in rejections[key]):
+                issues.append(Issue("info", r.student, r.task_id, "Criterion ids were written as “[c1]” instead of "
+                                    "“c1” and corrected; the scores the Reviewer approved are unchanged."))
+                continue
             issues.append(Issue("medium", r.student, r.task_id, reason))
         if r.teacher_review:
             tr = r.teacher_review

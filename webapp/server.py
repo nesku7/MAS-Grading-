@@ -563,16 +563,23 @@ def create_app(cfg: Config) -> FastAPI:
         out = []
         if not cfg.paths.runs.exists():
             return out
-        for d in sorted(cfg.paths.runs.iterdir(), reverse=True):
+        running = hub.job.run if hub.job and hub.job.status == "running" else None
+        for d in cfg.paths.runs.iterdir():
             if not d.is_dir() or not (d / "audit.jsonl").exists():
                 continue
             kind = d.name.split("-", 1)[0]
             results = d / "results.jsonl"
+            updated = max(f.stat().st_mtime for f in (d / "audit.jsonl", results) if f.exists())
             out.append({
                 "name": d.name, "kind": kind,
                 "results": _count_results(results),
                 "has_report": (d / "report.xlsx").exists(),
+                "updated": datetime.fromtimestamp(updated).isoformat(timespec="seconds"),
+                "running": d.name == running,
             })
+        # Newest activity first (not by name: "grade-calibration-…" would sort above "grade-auto").
+        out.sort(key=lambda r: r["updated"], reverse=True)
+        out.sort(key=lambda r: not r["running"])
         return out
 
     @app.get("/api/runs")

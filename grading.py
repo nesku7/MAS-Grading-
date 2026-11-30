@@ -52,6 +52,11 @@ def check_scores(draft: GradeDraft, rubric: Rubric) -> list[str]:
 
 def _parse_grade(text: str, rubric: Rubric) -> GradeDraft:
     draft = parse_json_reply(text, GradeDraft)
+    # The rubric is shown to the agents as "[c1] ...", and a small model sometimes copies the brackets into the id.
+    # "[c1]", " c1 " and "C1" all mean criterion c1: normalise here instead of sending the reply back for repair.
+    valid = {c.id.lower(): c.id for c in rubric.criteria}
+    for s in draft.scores:
+        s.criterion_id = valid.get(s.criterion_id.strip().strip("[]").strip().lower(), s.criterion_id)
     errors = check_scores(draft, rubric)
     if errors:
         raise ValueError("; ".join(errors))

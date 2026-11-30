@@ -407,10 +407,14 @@ async function loadState() {
   const rub = Object.fromEntries(S.app.rubrics.map((r) => [r.task_id, r.status]));
   fillChecks("#taskChecks", S.app.tasks.map((t) => ({ v: t.id, l: t.label, m: rub[t.id]?.startsWith("approved") ? "approved" : rub[t.id] || "" })), "tasks");
   fillChecks("#studentChecks", S.app.students.map((s) => ({ v: s.folder, l: s.name, m: s.folder })), "students");
-  const grades = S.app.runs.filter((r) => r.kind === "grade");
+  const grades = S.app.runs.filter((r) => r.kind === "grade");  // newest activity first; a running run on top
+  const runLabel = (r, sep) => `${r.running ? "● running · " : ""}${esc(r.name)}${sep}${r.results} results`;
   $("#resumeSel").innerHTML = `<option value="">— new run —</option>` + grades.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} (${r.results} results)</option>`).join("");
   $("#runSel").innerHTML = grades.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} (${r.results} results${r.has_report ? ", has report" : ""})</option>`).join("") || `<option value="">no grading runs yet</option>`;
-  $("#resultsRun").innerHTML = grades.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} · ${r.results} results</option>`).join("");
+  // Keep the run the teacher picked; otherwise show the running run, else the most recently active one.
+  const keepRes = $("#resultsRun").value;
+  $("#resultsRun").innerHTML = grades.map((r) => `<option value="${esc(r.name)}">${runLabel(r, " · ")}</option>`).join("");
+  if (keepRes && grades.some((r) => r.name === keepRes) && S.resultsPicked) $("#resultsRun").value = keepRes;
   fillByTaskSelectors(grades);
   setJob(S.app.job);
   if ($("#tab-rubrics").classList.contains("active")) renderRubricCards();
@@ -543,7 +547,7 @@ function connect() {
     addEvent(rec, $("#feed"), true);
     flowEvent(rec);
     stepEvent(rec);
-    if (rec.event === "graded") refreshByTaskLive(rec);
+    if (rec.event === "graded") { refreshByTaskLive(rec); refreshResultsLive(rec); }
   };
 }
 function logLine(msg) {
@@ -696,7 +700,7 @@ function renderAgentMessage(rec) {
 }
 
 // ------------------------------------------------------------------ results
-$("#resultsRun").onchange = () => loadResults();
+$("#resultsRun").onchange = () => { S.resultsPicked = true; loadResults(); };
 $("#reloadResults").onclick = () => loadResults();
 async function loadResults() {
   const run = $("#resultsRun").value;
@@ -1245,7 +1249,7 @@ let btData = null, btTimer = null;
 function fillByTaskSelectors(grades) {
   const keepRun = $("#btRun").value, keepTask = $("#btTask").value;
   $("#btTask").innerHTML = S.app.tasks.map((t) => `<option value="${esc(t.id)}">${esc(t.label)} · ${fmt(t.points)} pts</option>`).join("");
-  $("#btRun").innerHTML = grades.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} · ${r.results} results</option>`).join("") || `<option value="">no grading runs yet</option>`;
+  $("#btRun").innerHTML = grades.map((r) => `<option value="${esc(r.name)}">${r.running ? "● running · " : ""}${esc(r.name)} · ${r.results} results</option>`).join("") || `<option value="">no grading runs yet</option>`;
   if (keepTask) $("#btTask").value = keepTask;
   if (keepRun && grades.some((r) => r.name === keepRun)) $("#btRun").value = keepRun;
 }
@@ -1259,6 +1263,16 @@ $("#btGrade").onclick = async () => {
     showTab("live");
   } catch (e) { $("#btErr").textContent = e.message; }
 };
+let resTimer = null;
+function refreshResultsLive(rec) {
+  // While grading runs, keep the Results grid current when it shows that run (or nothing chosen yet).
+  if (!$("#tab-results").classList.contains("active")) return;
+  clearTimeout(resTimer);
+  resTimer = setTimeout(async () => {
+    await loadState();
+    if (rec.run_dir && (!S.resultsPicked || $("#resultsRun").value === rec.run_dir)) { $("#resultsRun").value = rec.run_dir; loadResults(); }
+  }, 600);
+}
 function refreshByTaskLive(rec) {
   // While grading runs, keep the By-task view current: switch to the run being written and re-read it.
   if (!$("#tab-bytask").classList.contains("active")) return;

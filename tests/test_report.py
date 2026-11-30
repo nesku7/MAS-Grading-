@@ -49,7 +49,8 @@ def test_checks_flag_ungrounded_evidence_only_where_wrong(tmp_cfg, graded_run, f
     # the .xls is a format mismatch -> also listed
     assert any(i.student == X and "format_mismatch" in i.message for i in f.issues)
     assert f.criterion_stats["M1_Cornerstone2"]["c1"]["distribution"] == {"1": 2}  # the missing one is excluded
-    assert any(i.student == A and "without any tool calls" in i.message for i in f.issues)
+    # the agents were given the file facts read by code, so an approval without extra tool calls is only noted
+    assert any(i.student == A and i.severity == "info" and "file facts read by code" in i.message for i in f.issues)
 
 
 def test_outputs_without_llm(tmp_cfg, graded_run, fx):
