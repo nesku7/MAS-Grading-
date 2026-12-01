@@ -1,0 +1,274 @@
+# Rubric for М3 – Volunteers list (70 points)
+# Drafted by qwen3.5:9b on 2026-11-27 11:06. Status: approved 2026-11-30 20:03.
+#
+# Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 70.
+# Then approve it:   .venv/bin/python main.py approve M3_Volunteers
+# Editing an approved rubric voids the approval until you approve it again.
+task_id: M3_Volunteers
+label: М3 – Volunteers list
+total_points: 70.0
+approved: true
+approved_at: '2026-11-30T20:03:37.799285'
+approved_hash: 83295bdfe881cc5d
+drafted_by: qwen3.5:9b
+drafted_at: '2026-11-27T11:06:38.377918'
+source: Module3.pdf pages 1-6
+notes:
+- First/Last Name форматирането (задачи 5 и 6) се проверява в копието на работата (ред 32 нататък), тъй като в оригиналната
+  таблица то трябва да бъде изчистено в задача 8.
+- Подравняване „Bottom“ на заглавията се признава и когато е оставено по подразбиране (Excel го записва като празна
+  стойност).
+- 'Тестовият ред (Num 12): 1 т. за име/дата/дни, 1 т. за телефони/роли, 3 т. за еднакъв формат с останалите редове.
+  Дата, въведена като текст „12/31/2020“, се приема за данни, но не и за формат.'
+- Ако студентът е работил в повече от един лист (напр. „VolunteersList (2)“ или отделен лист „My work“), оценява
+  се по-пълната версия; посочи кой лист е оценен.
+- Corrected by Claude on 2026-11-27 against the task PDF and the manual grading scheme; review before approving.
+criteria:
+- id: c1
+  description: Open the file Cornerstone_volunteers_list_starter.xlsx.
+  points: 1.0
+  check_method: File exists and is valid Excel workbook; filename contains 'Cornerstone_volunteers_list' (teacher
+    adds name later).
+  evidence_needed:
+  - File existence
+  partial_credit: Awarded if file is opened and submitted as xlsx, even if other tasks are incomplete. This step
+    is UI-only verification of opening the file provided in instructions.
+- id: c2
+  description: Center title 'List of Volunteers' horizontally across A1:E1.
+  points: 4.0
+  check_method: Range VolunteersList!A1:E1 has Horizontal Alignment = Center.
+  evidence_needed:
+  - VolunteersList!A1:E1 alignment
+  partial_credit: null
+- id: c3
+  description: Center title 'List of Volunteers' vertically within row 1.
+  points: 3.0
+  check_method: Range VolunteersList!A1:E1 has Vertical Alignment = Center.
+  evidence_needed:
+  - VolunteersList!A1:E1 alignment
+  partial_credit: null
+- id: c4
+  description: Set title font to Verdana (Headings).
+  points: 1.0
+  check_method: Range VolunteersList!A1:E1 Font Family = 'Verdana' and Style = Bold (Headings style implies bold
+    for titles in this context or explicit check of font family).
+  evidence_needed:
+  - VolunteersList!A1:E1 font family
+  partial_credit: null
+- id: c5
+  description: Set title font size to 28 pt.
+  points: 1.0
+  check_method: Range VolunteersList!A1:E1 Font Size = 28.
+  evidence_needed:
+  - VolunteersList!A1:E1 font size
+  partial_credit: null
+- id: c6
+  description: Set title text color to Blue, Accent 2.
+  points: 2.0
+  check_method: Range VolunteersList!A1:E1 Font Color = ThemeColor(Blue, Accent 2).
+  evidence_needed:
+  - VolunteersList!A1:E1 font color
+  partial_credit: null
+- id: c7
+  description: Set title fill color to Gold, Accent 5, Lighter 80%.
+  points: 2.0
+  check_method: Range VolunteersList!A1:E1 Fill Color = ThemeColor(Gold, Accent 5) with Pattern Type = Lighter 80%
+    (or equivalent lighter shade).
+  evidence_needed:
+  - VolunteersList!A1:E1 fill color and pattern
+  partial_credit: null
+- id: c8
+  description: Apply thinnest solid-line borders (Blue, Accent 2) to outline and inside of the list area.
+  points: 3.0
+  check_method: Range VolunteersList!A1:H52 has Border Style = Thin, Color = Blue, Accent 2 for both Top/Bottom/Left/Right
+    (Outline) and Inside borders.
+  evidence_needed:
+  - VolunteersList!A1:H52 border style and color
+  partial_credit: null
+- id: c9
+  description: Set vertical alignment of list cells to Top.
+  points: 2.0
+  check_method: Range VolunteersList!A2:H52 has Vertical Alignment = Top.
+  evidence_needed:
+  - VolunteersList!A2:H52 vertical alignment
+  partial_credit: null
+- id: c10
+  description: Apply Heading 3 style to column headers (Row 1, excluding title).
+  points: 2.0
+  check_method: 'Range VolunteersList!A1:E1 (or specifically B1:H1) has Cell Style = ''Heading 3''. Note: Title
+    is already formatted manually, so this applies to the actual headers below or if the instruction implies re-applying
+    style to the whole row excluding manual overrides. Based on task order, likely A1:E1 excluding title formatting
+    override, but strictly ''Heading 3'' must be present on header cells.'
+  evidence_needed:
+  - VolunteersList!B1:H1 cell style
+  partial_credit: null
+- id: c11
+  description: Ensure all text in column headers is readable without changing column widths.
+  points: 4.0
+  check_method: Range VolunteersList!B1:H1 has Wrap Text = True (or Line Breaks inserted) and no text is cut off
+    visually; column widths match original.
+  evidence_needed:
+  - VolunteersList!B1:H1 wrap text status
+  - VolunteersList!B1:H1 text visibility
+  partial_credit: null
+- id: c12
+  description: Center column headers horizontally within each cell.
+  points: 1.0
+  check_method: Range VolunteersList!B1:H1 has Horizontal Alignment = Center.
+  evidence_needed:
+  - VolunteersList!B1:H1 horizontal alignment
+  partial_credit: null
+- id: c13
+  description: Align column headers vertically to the bottom of the cells.
+  points: 2.0
+  check_method: Range VolunteersList!B1:H1 has Vertical Alignment = Bottom.
+  evidence_needed:
+  - VolunteersList!B1:H1 vertical alignment
+  partial_credit: null
+- id: c14
+  description: Center numbers horizontally in the 'Num' column data cells.
+  points: 1.0
+  check_method: Range VolunteersList!A3:A23 has Horizontal Alignment = Center.
+  evidence_needed:
+  - VolunteersList!A3:A23 horizontal alignment
+  partial_credit: null
+- id: c15
+  description: 'Format ''First Name'' data cells: Bold and Italic.'
+  points: 1.0
+  check_method: Range VolunteersList!B3:B23 has Font Style = Bold AND Italic.
+  evidence_needed:
+  - VolunteersList!B3:B23 font style
+  partial_credit: null
+- id: c16
+  description: Set 'First Name' data cells font color to Dark Green, Accent 1.
+  points: 1.0
+  check_method: Range VolunteersList!B3:B23 has Font Color = ThemeColor(Dark Green, Accent 1).
+  evidence_needed:
+  - VolunteersList!B3:B23 font color
+  partial_credit: null
+- id: c17
+  description: Set 'First Name' data cells fill color to Gold, Accent 5, Lighter 80%.
+  points: 1.0
+  check_method: Range VolunteersList!B3:B23 has Fill Color = ThemeColor(Gold, Accent 5) with Pattern Type = Lighter
+    80%.
+  evidence_needed:
+  - VolunteersList!B3:B23 fill color
+  partial_credit: null
+- id: c18
+  description: Format 'Last Name' data cells to match 'First Name' formatting (Bold, Italic, Color, Fill).
+  points: 3.0
+  check_method: Range VolunteersList!C3:C23 has Font Style = Bold AND Italic, Font Color = Dark Green, Accent 1,
+    and Fill Color = Gold, Accent 5, Lighter 80%.
+  evidence_needed:
+  - VolunteersList!C3:C23 font style, color, fill
+  partial_credit: null
+- id: c19
+  description: Enter text 'Showing My Work' in cell A30.
+  points: 1.0
+  check_method: Cell VolunteersList!A30 value = 'Showing My Work'.
+  evidence_needed:
+  - VolunteersList!A30 value
+  partial_credit: null
+- id: c20
+  description: Format cells A30:H30 with Heading 1 style.
+  points: 2.0
+  check_method: Range VolunteersList!A30:H30 has Cell Style = 'Heading 1'.
+  evidence_needed:
+  - VolunteersList!A30:H30 cell style
+  partial_credit: null
+- id: c21
+  description: Copy range A3:H23 and paste starting at A32.
+  points: 3.0
+  check_method: Range VolunteersList!A32:H45 exists and contains the exact data from A3:H23 (rows 3-23 copied to
+    32-45).
+  evidence_needed:
+  - VolunteersList!A32:H45 content match
+  partial_credit: null
+- id: c22
+  description: Clear formatting from original 'First Name' and 'Last Name' data cells (B3:C23) but keep headers.
+  points: 2.0
+  check_method: Range VolunteersList!B3:C23 has no Bold, Italic, or specific colors/fills (reverted to default or
+    standard), while B1:C1 and A1 remain formatted as per previous steps.
+  evidence_needed:
+  - VolunteersList!B3:C23 font style/color/fill status
+  - VolunteersList!B1:C1 formatting preserved
+  partial_credit: null
+- id: c23
+  description: Format 'First Name' and 'Last Name' data cells to match 'Roles' header style (Heading 3) and make
+    them Bold.
+  points: 4.0
+  check_method: 'Range VolunteersList!B3:C23 has Cell Style = ''Heading 3'' AND Font Style = Bold. (Note: Task says
+    ''match Roles header'', which is Heading 3; then explicitly says ''Make the cells bold''.)'
+  evidence_needed:
+  - VolunteersList!B3:C23 cell style
+  - VolunteersList!B3:C23 font style
+  partial_credit: null
+- id: c24
+  description: Center 'Start Date' data cells horizontally.
+  points: 1.0
+  check_method: Range VolunteersList!D3:D23 has Horizontal Alignment = Center.
+  evidence_needed:
+  - VolunteersList!D3:D23 horizontal alignment
+  partial_credit: null
+- id: c25
+  description: Format the Start Date cells so that Maura Mejia's start date shows as 11/29/2013 or 29-11-2013.
+  points: 3.0
+  check_method: Locate Maura Mejia with find_text (do not assume a row). Her Start Date cell must hold a real date
+    (not text) whose number format displays 11/29/2013 or 29-11-2013, e.g. m/d/yyyy or dd-mm-yyyy; the other start-date
+    cells should share that format.
+  evidence_needed:
+  - Cell address of Maura Mejia's Start Date
+  - Its value type and number format
+  partial_credit: No points if the date is stored as text, even if it reads correctly.
+- id: c26
+  description: Align 'Days Worked' data cells to the right.
+  points: 1.0
+  check_method: Range VolunteersList!E3:E23 has Horizontal Alignment = Right.
+  evidence_needed:
+  - VolunteersList!E3:E23 horizontal alignment
+  partial_credit: null
+- id: c27
+  description: Format 'Days Worked' data cells as number with one decimal place.
+  points: 4.0
+  check_method: Range VolunteersList!E3:E23 has Number Format = '0.0' (or equivalent showing one decimal).
+  evidence_needed:
+  - VolunteersList!E3:E23 number format
+  partial_credit: null
+- id: c28
+  description: Center 'Phone Number' data cells horizontally.
+  points: 1.0
+  check_method: Range VolunteersList!F3:F23 has Horizontal Alignment = Center.
+  evidence_needed:
+  - VolunteersList!F3:F23 horizontal alignment
+  partial_credit: null
+- id: c29
+  description: Format 'Phone Number' data cells as Phone Number format.
+  points: 4.0
+  check_method: Range VolunteersList!F3:F23 has Number Format = 'Phone' (e.g., '(555) 123-4567').
+  evidence_needed:
+  - VolunteersList!F3:F23 number format
+  partial_credit: null
+- id: c30
+  description: Ensure all text in 'Roles' column data cells is readable without changing column widths.
+  points: 4.0
+  check_method: Range VolunteersList!G3:G23 has Wrap Text = True (or Line Breaks inserted) and no text is cut off
+    visually.
+  evidence_needed:
+  - VolunteersList!G3:G23 wrap text status
+  - VolunteersList!G3:G23 text visibility
+  partial_credit: null
+- id: c31
+  description: Enter test volunteer data in Row 12 (Num=12) with specific formatting.
+  points: 5.0
+  check_method: Row VolunteersList!A12 contains '12'. B12 has user's first name (Bold, Italic, Dark Green Accent
+    1, Gold Lighter 80% fill). C12 has user's last name (same as B12). D12 = '12/31/2020' (Centered). E12 = number
+    with 1 decimal. F12 = Phone format. G12 = 'Parking, food server/seller, ticket sales' (Wrapped text, readable).
+  evidence_needed:
+  - VolunteersList!A12 value
+  - VolunteersList!B12 content and formatting
+  - VolunteersList!C12 content and formatting
+  - VolunteersList!D12 value
+  - VolunteersList!E12 value and format
+  - VolunteersList!F12 value and format
+  - VolunteersList!G12 content and wrap text
+  partial_credit: null

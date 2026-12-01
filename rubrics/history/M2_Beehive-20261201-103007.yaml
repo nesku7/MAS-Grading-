@@ -1,0 +1,53 @@
+# Rubric for М2 – Beehive (8 points)
+# Drafted by qwen3.5:9b on 2026-11-27 11:04. Status: DRAFT, not approved.
+#
+# Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 8.
+# Then approve it:   .venv/bin/python main.py approve M2_Beehive
+# Editing an approved rubric voids the approval until you approve it again.
+task_id: M2_Beehive
+label: М2 – Beehive
+total_points: 8.0
+approved: false
+approved_at: null
+approved_hash: null
+drafted_by: qwen3.5:9b
+drafted_at: '2026-11-27T11:04:19.384402'
+source: Page 2 (File 1 instructions); edited by the teacher 2026-12-01 10:28
+notes:
+- The four sheets are Oct-Dec 18, Jan-Mar 19, Jul-Sept 18 and Apr-Jun 18; the headings are in row 1.
+- Paste Special = 1 pt copying + 1 pt headings in all sheets + 2 pts column widths (teacher's scheme).
+- 'Freeze panes: a sheet frozen while scrolled down still has frozen_rows = 1 - that is correct.'
+- Rewritten on 2026-12-01 for Claude Opus 5.5 from the task PDF and the teacher's grading decisions; review before
+  approving.
+criteria:
+- id: c1
+  description: Delete the unnecessary rows and columns on all four worksheets.
+  points: 2.0
+  check_method: 'Unnecessary are: the empty rows inside the table on Oct-Dec 18 (starter rows 12, 23, 34, 45, 51,
+    53) and the empty columns D:E on Jul-Sept 18. Use empty_rows_and_columns per sheet. Empty rows just before the
+    notes below a table are NOT an error. The old heading row must not remain as a duplicate (e.g. in row 2).'
+  evidence_needed:
+  - empty_rows_and_columns for Oct-Dec 18 and Jul-Sept 18
+  - rows 1-2 of each sheet
+  partial_credit: 1 point if one of the problems remains (Oct-Dec 18 not cleaned, OR the empty columns D:E left
+    on Jul-Sept 18, OR the old heading row left as a duplicate); 0 if none of it was done.
+- id: c2
+  description: 'Paste Special: copy the headings from row 1 of Jan-Mar 19 into all other sheets, with the column
+    widths.'
+  points: 4.0
+  check_method: Row 1 of Oct-Dec 18, Jul-Sept 18 and Apr-Jun 18 has the same headings as Jan-Mar 19 row 1, and the
+    widths of the heading columns on those sheets equal Jan-Mar 19's widths (column_widths per sheet).
+  evidence_needed:
+  - row 1 of all four sheets
+  - column_widths of all four sheets
+  partial_credit: 1 point for copying the headings + 1 point for having them in ALL other sheets + 2 points for
+    the column widths. Headings pasted everywhere but widths not copied = 2; headings not pasted = 0.
+- id: c3
+  description: Freeze the heading row at the top of each worksheet.
+  points: 2.0
+  check_method: 'workbook_overview: every one of the four sheets has frozen_rows = 1 (freeze_panes ''A2''). Use
+    frozen_rows, not the scroll position.'
+  evidence_needed:
+  - frozen_rows of each sheet
+  partial_credit: 1 point if one sheet is missing the frozen row (or freezes another row); 0 if no sheet has frozen
+    panes.

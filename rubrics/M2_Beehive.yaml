@@ -1,5 +1,5 @@
 # Rubric for М2 – Beehive (8 points)
-# Drafted by qwen3.5:9b on 2026-11-27 11:04. Status: approved 2026-11-30 20:03.
+# Drafted by qwen3.5:9b on 2026-11-27 11:04. Status: approved 2026-12-01 10:30.
 #
 # Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 8.
 # Then approve it:   .venv/bin/python main.py approve M2_Beehive
@@ -8,48 +8,46 @@ task_id: M2_Beehive
 label: М2 – Beehive
 total_points: 8.0
 approved: true
-approved_at: '2026-11-30T20:03:29.380740'
-approved_hash: 60e450a445130718
+approved_at: '2026-12-01T10:30:07.707272'
+approved_hash: af4dec47f2b4db1b
 drafted_by: qwen3.5:9b
 drafted_at: '2026-11-27T11:04:19.384402'
-source: Page 2 (File 1 instructions)
+source: Page 2 (File 1 instructions); edited by the teacher 2026-12-01 10:28
 notes:
-- '„Ненужни“ са празните редове вътре в таблицата (Oct-Dec 18: редове 12, 23, 34, 45, 51, 53) и празните колони
-  D:E в Jul-Sept 18; празните редове преди бележките не се броят за грешка.'
-- Paste Special = 1 т. копиране + 1 т. заглавия във всички листове + 2 т. ширини на колоните.
-- Corrected by Claude on 2026-11-27 against the task PDF and the manual grading scheme; review before approving.
+- The four sheets are Oct-Dec 18, Jan-Mar 19, Jul-Sept 18 and Apr-Jun 18; the headings are in row 1.
+- Paste Special = 1 pt copying + 1 pt headings in all sheets + 2 pts column widths (teacher's scheme).
+- 'Freeze panes: a sheet frozen while scrolled down still has frozen_rows = 1 - that is correct.'
+- Rewritten on 2026-12-01 for Claude Opus 5.5 from the task PDF and the teacher's grading decisions; review before
+  approving.
 criteria:
 - id: c1
-  description: Delete unnecessary columns and rows from File 1 (Cornerstone_beehive_data_starter.xlsx).
+  description: Delete the unnecessary rows and columns on all four worksheets.
   points: 2.0
-  check_method: Verify that the four sheets (Oct-Dec 18, Jan-Mar 19, Jul-Sept 18, Apr-Jun 18) contain no empty columns
-    or rows beyond the data range A1:G58/A1:I59 as defined in the starter structure.
+  check_method: 'Unnecessary are: the empty rows inside the table on Oct-Dec 18 (starter rows 12, 23, 34, 45, 51,
+    53) and the empty columns D:E on Jul-Sept 18. Use empty_rows_and_columns per sheet. Empty rows just before the
+    notes below a table are NOT an error. The old heading row must not remain as a duplicate (e.g. in row 2).'
   evidence_needed:
-  - 'Sheet ''Oct-Dec 18'': No empty columns/rows'
-  - 'Sheet ''Jan-Mar 19'': No empty columns/rows'
-  - 'Sheet ''Jul-Sept 18'': No empty columns/rows'
-  - 'Sheet ''Apr-Jun 18'': No empty columns/rows'
-  partial_credit: 2 points total for cleaning all sheets; if only some are clean, partial credit may be applied
-    based on visible data integrity in each sheet.
+  - empty_rows_and_columns for Oct-Dec 18 and Jul-Sept 18
+  - rows 1-2 of each sheet
+  partial_credit: 1 point if one of the problems remains (Oct-Dec 18 not cleaned, OR the empty columns D:E left
+    on Jul-Sept 18, OR the old heading row left as a duplicate); 0 if none of it was done.
 - id: c2
-  description: 'Paste Special: Copy headers from Jan-Mar 19 and paste to other sheets with column widths.'
+  description: 'Paste Special: copy the headings from row 1 of Jan-Mar 19 into all other sheets, with the column
+    widths.'
   points: 4.0
-  check_method: Check that rows 1 in Oct-Dec 18, Jul-Sept 18, and Apr-Jun 18 contain the same header text as Jan-Mar
-    19. Verify that column widths match Jan-Mar 19 (e.g., using 'Paste Special > Paste All' or 'Values & Formatting').
+  check_method: Row 1 of Oct-Dec 18, Jul-Sept 18 and Apr-Jun 18 has the same headings as Jan-Mar 19 row 1, and the
+    widths of the heading columns on those sheets equal Jan-Mar 19's widths (column_widths per sheet).
   evidence_needed:
-  - Row 1 content in Oct-Dec 18 matches Jan-Mar 19
-  - Row 1 content in Jul-Sept 18 matches Jan-Mar 19
-  - Row 1 content in Apr-Jun 18 matches Jan-Mar 19
-  - Column widths in target sheets match source sheet
-  partial_credit: 1 point for correct headers; 3 points for including column widths.
+  - row 1 of all four sheets
+  - column_widths of all four sheets
+  partial_credit: 1 point for copying the headings + 1 point for having them in ALL other sheets + 2 points for
+    the column widths. Headings pasted everywhere but widths not copied = 2; headings not pasted = 0.
 - id: c3
-  description: 'Freeze Panes: Freeze the heading row at the top of each worksheet in File 1.'
+  description: Freeze the heading row at the top of each worksheet.
   points: 2.0
-  check_method: Verify that 'View > Freeze Panes > Freeze Top Row' is applied to all four sheets (Oct-Dec 18, Jan-Mar
-    19, Jul-Sept 18, Apr-Jun 18).
+  check_method: 'workbook_overview: every one of the four sheets has frozen_rows = 1 (freeze_panes ''A2''). Use
+    frozen_rows, not the scroll position.'
   evidence_needed:
-  - Freeze pane status in Oct-Dec 18
-  - Freeze pane status in Jan-Mar 19
-  - Freeze pane status in Jul-Sept 18
-  - Freeze pane status in Apr-Jun 18
-  partial_credit: 2 points total; partial credit if only some sheets have frozen panes.
+  - frozen_rows of each sheet
+  partial_credit: 1 point if one sheet is missing the frozen row (or freezes another row); 0 if no sheet has frozen
+    panes.

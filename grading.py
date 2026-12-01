@@ -290,6 +290,21 @@ def _reset_teacher_review(run_dir: Path, state: RunState, student: str, task_id:
         record_review(run_dir, old, "reset", comment=f"Automatic re-grade ({why}); the earlier review was about the old file.")
 
 
+_SERVICE_ERRORS = ("NotFoundError", "RateLimitError", "AuthenticationError", "PermissionDeniedError",
+                   "APIConnectionError", "InternalServerError", "ServiceUnavailableError")
+
+
+def _service_error(e: Exception | str) -> bool:
+    """An error of the model API itself (AutoGen re-raises it as RuntimeError("<Type>: ...")): wrong model, rejected
+    key, no quota or budget left (HTTP 401/402/403/404/429), no connection, server errors."""
+    text = str(e).removeprefix("RuntimeError: ")
+    if not isinstance(e, str) and type(e).__name__ in _SERVICE_ERRORS:
+        return True
+    if text.startswith(_SERVICE_ERRORS):
+        return True
+    return text.startswith("APIStatusError") and any(f"Error code: {c}" in text[:60] for c in (401, 402, 403, 404, 429))
+
+
 async def _grade_tasks(cfg, clients, run_dir, tasks, loaded, report, wanted, state, audit, done, progress,
                        only: dict[tuple[str, str], str] | None = None) -> None:
     for task in tasks:
@@ -319,6 +334,12 @@ async def _grade_tasks(cfg, clients, run_dir, tasks, loaded, report, wanted, sta
                     raise RunStopped("Stopped by the teacher.") from e
                 if isinstance(e, ModelTimeout) or str(e).startswith("ModelTimeout"):
                     e = ModelTimeout(str(e))
+                elif _service_error(e):
+                    # Wrong model name, no quota left, rejected key, no connection: the same for every submission.
+                    # Stop the run instead of failing all of them (and without counting it against any submission).
+                    log.log("service_error", error=str(e)[:500], stops_run=True)
+                    raise RuntimeError(f"The model API refused the request ({str(e)[:300]}). Fix the API settings "
+                                       f"or quota, then resume run {run_dir.name}.") from e
                 else:
                     log.log("grading_failed", error=f"{type(e).__name__}: {e}")  # one bad submission must not stop the run
                     progress(f"  ✗ {student:<10} {task.id:<24} FAILED: {e}")
@@ -326,7 +347,8 @@ async def _grade_tasks(cfg, clients, run_dir, tasks, loaded, report, wanted, sta
                 # The model server stopped answering; every next call would wait just as long. Stop here:
                 # results so far are saved and the run can be resumed once the server is healthy again.
                 log.log("grading_failed", error=str(e), stops_run=True)
-                raise RuntimeError(f"{e} Ollama is probably stuck: quit and reopen it, then resume run {run_dir.name}.") from e
+                raise RuntimeError(f"{e} Either the conversation grew too long for the model or Ollama is stuck "
+                                   f"(if Ollama does not answer, quit and reopen it), then resume run {run_dir.name}.") from e
             if regrade:
                 result.needs_human_review = True
                 result.review_reasons.append(f"Graded again automatically ({only[pair]}); please review it again.")

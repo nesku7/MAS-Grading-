@@ -1,0 +1,84 @@
+# Rubric for М1 – Cornerstone2 (9 points)
+# Drafted by qwen3.5:9b on 2026-11-27 11:02. Status: DRAFT, not approved.
+#
+# Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 9.
+# Then approve it:   .venv/bin/python main.py approve M1_Cornerstone2
+# Editing an approved rubric voids the approval until you approve it again.
+task_id: M1_Cornerstone2
+label: М1 – Cornerstone2
+total_points: 9.0
+approved: false
+approved_at: null
+approved_hash: null
+drafted_by: qwen3.5:9b
+drafted_at: '2026-11-27T11:02:37.639170'
+source: Module1.pdf pages 3-4 (File 2 section); edited by the teacher 2026-12-01 10:14
+notes:
+- „corn“ се среща 14 пъти в книгата; ако е заменено само в част от листовете (напр. 7/14) – 1 т. от 2.
+- Corrected by Claude on 2026-11-27 against the task PDF and the manual grading scheme; review before approving.
+- 'Corrected on 2026-12-01: c4/c5 expected 51716/61335 (File 1''s Qtr2/Qtr3 totals from the solution picture); the
+  named ranges in this workbook hold 155786 and 235157. c1 no longer requires ''corn'' to be absent, since ''sweetcorn''
+  contains ''corn''.'
+criteria:
+- id: c1
+  description: 'Find & Replace: corn → sweetcorn (entire workbook)'
+  points: 2.0
+  check_method: 'Search the whole workbook for ''sweetcorn'' and for ''corn''. ''sweetcorn'' contains ''corn'',
+    so every ''sweetcorn'' is also a ''corn'' hit: the task is done when both searches return the same count (14
+    in the starter file), i.e. no ''corn'' is left that is not part of ''sweetcorn''. Letter case does not matter.'
+  evidence_needed:
+  - Occurrences of 'sweetcorn' in the workbook
+  - Occurrences of 'corn' in the workbook
+  partial_credit: 1 point if only part of the 14 entries was replaced (e.g. 7 of 14, one sheet only); 0 if no 'sweetcorn'
+    at all.
+- id: c2
+  description: 'Navigate: Go to W_S_Total range'
+  points: 1.0
+  check_method: 'Verify that the defined name ''W_S_Total'' exists and points to a valid range (expected: ''Winter-Spring''!$G$80).'
+  evidence_needed:
+  - Defined names list containing 'W_S_Total' with correct reference
+  partial_credit: null
+- id: c3
+  description: 'Navigate: Go to S_A_Total range'
+  points: 1.0
+  check_method: 'Verify that the defined name ''S_A_Total'' exists and points to a valid range (expected: ''Summer-Autumn''!$G$120).'
+  evidence_needed:
+  - Defined names list containing 'S_A_Total' with correct reference
+  partial_credit: null
+- id: c4
+  description: Enter W_S_Total value into All Year!J1
+  points: 1.0
+  check_method: 'All Year!J1 holds the number the range W_S_Total (Winter-Spring!G80) contains: 155786 (shown with
+    any number format, e.g. 155,786.00). Typed as a number or as the formula =W_S_Total both count. Check the value
+    in Winter-Spring!G80 of the submitted file if it differs.'
+  evidence_needed:
+  - Value (and formula) of All Year!J1
+  - Value of Winter-Spring!G80
+  partial_credit: null
+- id: c5
+  description: Enter S_A_Total value into All Year!J2
+  points: 1.0
+  check_method: 'All Year!J2 holds the number the range S_A_Total (Summer-Autumn!G120) contains: 235157 (shown with
+    any number format, e.g. 155,786.00). Typed as a number or as the formula =S_A_Total both count. Check the value
+    in Summer-Autumn!G120 of the submitted file if it differs.'
+  evidence_needed:
+  - Value (and formula) of All Year!J2
+  - Value of Summer-Autumn!G120
+  partial_credit: null
+- id: c6
+  description: 'Edit: Change text in Winter-Spring!E80 to ''Winter-Spring Total'''
+  points: 1.0
+  check_method: Verify that cell Winter-Spring!E80 contains exactly the text 'Winter-Spring Total'.
+  evidence_needed:
+  - Value of cell Winter-Spring!E80
+  partial_credit: null
+- id: c7
+  description: 'Convert file: convert to the newest Excel format (.xlsx) and save as Cornerstone2_Mod1_<name>.'
+  points: 2.0
+  check_method: Check the submitted file's detected format (magic bytes) is xlsx/xlsm, not legacy .xls, and that
+    the file name starts with 'Cornerstone2_Mod1' followed by the student's name.
+  evidence_needed:
+  - Detected file format
+  - Submitted file name
+  partial_credit: 1 point if converted to .xlsx but the file name does not follow Cornerstone2_Mod1_<name>; 1 point
+    if correctly named but still in the old .xls format.

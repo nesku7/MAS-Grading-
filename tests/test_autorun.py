@@ -230,3 +230,33 @@ def test_stop_pauses_automatic_grading(auto_cfg, monkeypatch):
     assert g.paused
     asyncio.run(g.tick(now=_mtime(auto_cfg) + 301))
     assert launched == []  # the stopped work is not restarted until the teacher resumes
+
+
+def test_pair_that_failed_twice_is_skipped_until_its_file_changes(auto_cfg):
+    import json
+    from datetime import datetime
+
+    t = _mtime(auto_cfg)
+    run = autorun.auto_run_dir(auto_cfg)
+    run.mkdir(parents=True, exist_ok=True)
+    fail = {"event": "grading_failed", "student": "S1", "task_id": TASK, "error": "ModelTimeout"}
+    with (run / "audit.jsonl").open("a", encoding="utf-8") as fh:
+        for _ in range(autorun.MAX_FAILURES):
+            fh.write(json.dumps({**fail, "ts": datetime.fromtimestamp(t + 60).isoformat()}) + "\n")
+    s = autorun.scan(auto_cfg, now=t + 301)
+    assert not s.ready and [p.student for p in s.failed] == ["S1"] and "failed attempts" in s.summary()
+    os.utime(auto_cfg.paths.submissions / "S1" / "Cornerstone_beehive_S1.xlsx", (t + 120, t + 120))  # re-submitted
+    s = autorun.scan(auto_cfg, now=t + 1000)
+    assert [p.student for p in s.ready] == ["S1"] and not s.failed
+
+
+def test_api_errors_stop_the_run_without_failing_submissions():
+    assert grading._service_error(RuntimeError("RateLimitError: Error code: 429 quota"))
+    assert grading._service_error(RuntimeError("NotFoundError: Error code: 404"))
+    assert not grading._service_error(RuntimeError("ValueError: bad JSON"))
+
+
+def test_budget_exceeded_is_an_api_error_not_a_bad_submission():
+    assert grading._service_error(RuntimeError("APIStatusError: Error code: 402 - {'detail': 'Key spend budget exceeded.'}"))
+    assert grading._service_error("RuntimeError: APIStatusError: Error code: 402\nTraceback: ...")
+    assert not grading._service_error("RuntimeError: APIStatusError: Error code: 400 - bad request")

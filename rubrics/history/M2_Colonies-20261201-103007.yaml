@@ -1,0 +1,88 @@
+# Rubric for М2 – Colonies (10 points)
+# Drafted by qwen3.5:9b on 2026-11-27 11:04. Status: DRAFT, not approved.
+#
+# Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 10.
+# Then approve it:   .venv/bin/python main.py approve M2_Colonies
+# Editing an approved rubric voids the approval until you approve it again.
+task_id: M2_Colonies
+label: М2 – Colonies
+total_points: 10.0
+approved: false
+approved_at: null
+approved_hash: null
+drafted_by: qwen3.5:9b
+drafted_at: '2026-11-27T11:04:54.576021'
+source: Page 3 (File 2 instructions); edited by the teacher 2026-12-01 10:28
+notes:
+- 'The correct fix: Vermont gets 8 / 2600 / 140 / 2 and all following rows move up in columns E-H.'
+- AutoFit for B-H counts when the widths differ from the default 13 and from the Numbers-import widths.
+- 'A CSV submission keeps only values: grade c2, c3, c7, c8 on its contents; c1, c4, c5, c6 cannot be met.'
+- Rewritten on 2026-12-01 for Claude Opus 5.5 from the task PDF and the teacher's grading decisions; review before
+  approving.
+criteria:
+- id: c1
+  description: Save the CSV as an Excel workbook (.xlsx) named Colonies_<name>.
+  points: 1.0
+  check_method: Detected format is xlsx. The name starts with 'Colonies'; small variations ('Colonies_Name_Surname[1]',
+    spaces) are not penalised.
+  evidence_needed:
+  - detected file format
+  - file name
+  partial_credit: 0 if the file is still a .csv.
+- id: c2
+  description: Insert two rows at the beginning of the worksheet.
+  points: 1.0
+  check_method: The original header row of the CSV (State, ...) is in row 3; rows 1-2 were inserted above it.
+  evidence_needed:
+  - sheet_preview rows 1-4
+  partial_credit: null
+- id: c3
+  description: Enter 'April to June Statistics' in cell A1.
+  points: 1.0
+  check_method: A1 = 'April to June Statistics' (letter case and spaces may differ slightly).
+  evidence_needed:
+  - A1 value
+  partial_credit: null
+- id: c4
+  description: Zoom the worksheet to 120%.
+  points: 1.0
+  check_method: 'workbook_overview: zoom = 120 (zoom_set_explicitly true). A CSV cannot store a zoom.'
+  evidence_needed:
+  - sheet zoom
+  partial_credit: 0 for any other zoom (e.g. 75%, 50%) and for a CSV.
+- id: c5
+  description: Rename the worksheet to Colonies_Apr_to_June.
+  points: 1.0
+  check_method: The sheet name is 'Colonies_Apr_to_June'; a trailing space or different letter case is not penalised.
+    A CSV cannot store a sheet name.
+  evidence_needed:
+  - sheet names
+  partial_credit: 0 for a CSV or another name.
+- id: c6
+  description: Column A width 20 (145 pixels); columns B-H AutoFit.
+  points: 2.0
+  check_method: 'column_widths: A is about 20 (19.5-21.5). B-H are AutoFit: their widths differ from the default
+    13 and from widths left over from an import via Numbers, and fit their contents.'
+  evidence_needed:
+  - width of column A
+  - widths of B-H
+  partial_credit: 1 point for column A, 1 point for B-H AutoFit.
+- id: c7
+  description: Move the data in column K three rows beneath the table, into column A.
+  points: 2.0
+  check_method: Column K is empty; its former notes are in column A below the last table row, with exactly three
+    empty rows between the table and the notes.
+  evidence_needed:
+  - contents of column K
+  - last table row, the empty rows and the first notes row in column A
+  partial_credit: 1 point if the notes are in column A below the table but column K was not cleared, OR the gap
+    is not exactly three rows (e.g. 4); 0 if the notes were put in another column (e.g. C) and K not cleared.
+- id: c8
+  description: Fix the misaligned data next to Virginia/Vermont.
+  points: 1.0
+  check_method: The Vermont row has 8 / 2600 / 140 / 2 in E-H and every following row is shifted up in E-H so each
+    value lines up with its state; no leftover row remains under United States.
+  evidence_needed:
+  - values of the Vermont, Virginia and following rows in A-H
+  partial_credit: 0 if Vermont has no values in E-H, a leftover row remains, or other rows' values (e.g. United
+    States' 13, 676360) were moved into Vermont.

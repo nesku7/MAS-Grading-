@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import io
+import json
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
@@ -99,13 +100,25 @@ def _xls_to_openpyxl(p: Path) -> Workbook:
         for r1, r2, c1, c2 in sh.merged_cells:
             ws.merge_cells(start_row=r1 + 1, end_row=r2, start_column=c1 + 1, end_column=c2)
     for name in book.name_obj_list:
+        if name.name.startswith("_") or name.hidden:  # Excel's own names such as _FilterDatabase
+            continue
         try:
             wb.defined_names[name.name] = openpyxl.workbook.defined_name.DefinedName(
-                name.name, attr_text=name.formula_text
+                name.name, attr_text=_xls_name_ref(book, name)
             )
-        except Exception:  # noqa: BLE001 - xlrd cannot decode every name formula
+        except Exception:  # noqa: BLE001 - a name xlrd cannot decode is left out
             continue
     return wb
+
+
+def _xls_name_ref(book, name) -> str:
+    """'Sheet'!$G$80 for a cell or range name (xlrd has no formula text for names)."""
+    sh, r1, r2, c1, c2 = name.area2d()
+    title = sh.name.replace("'", "''")
+    ref = f"${get_column_letter(c1 + 1)}${r1 + 1}"
+    if (r2 - r1, c2 - c1) != (1, 1):
+        ref += f":${get_column_letter(c2)}${r2}"
+    return f"'{title}'!{ref}"
 
 
 def _sheet(wb: Workbook, sheet: str | None):
@@ -127,37 +140,143 @@ def _jsonable(v: Any) -> Any:
     return v
 
 
-def _color(c) -> str | None:
+# Theme colour slots in the order the file numbers them (Excel shows 0/1 and 2/3 swapped: "White, Background 1" ...).
+_THEME_SLOTS = [("lt1", "Background 1"), ("dk1", "Text 1"), ("lt2", "Background 2"), ("dk2", "Text 2"),
+                ("accent1", "Accent 1"), ("accent2", "Accent 2"), ("accent3", "Accent 3"),
+                ("accent4", "Accent 4"), ("accent5", "Accent 5"), ("accent6", "Accent 6")]
+
+
+@lru_cache(maxsize=64)
+def _theme_rgb(theme_xml: bytes | None) -> dict[int, str]:
+    """Theme index -> RGB hex, read from the workbook's own theme (colour names differ between themes)."""
+    import re
+
+    out: dict[int, str] = {}
+    text = (theme_xml or b"").decode("utf-8", "replace")
+    for i, (tag, _) in enumerate(_THEME_SLOTS):
+        m = re.search(rf"<a:{tag}>\s*<a:(?:srgbClr val|sysClr [^>]*?lastClr)=\"([0-9A-Fa-f]{{6}})\"", text)
+        if m:
+            out[i] = m.group(1).upper()
+    return out
+
+
+def _family(rgb: str) -> str:
+    """A plain colour name for an RGB hex, so 'Accent 5 (gold)' can be matched with a task text like 'Gold, Accent 5'."""
+    import colorsys
+
+    r, g, b = (int(rgb[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    h, light, sat = colorsys.rgb_to_hls(r, g, b)
+    if sat < 0.15 or light < 0.08 or light > 0.95:
+        return "black" if light < 0.15 else "white" if light > 0.92 else "gray"
+    deg = h * 360
+    for limit, name in ((15, "red"), (35, "orange"), (52, "gold"), (68, "yellow"), (160, "green"),
+                        (195, "teal"), (255, "blue"), (290, "purple"), (335, "pink"), (361, "red")):
+        if deg < limit:
+            if name == "green" and light < 0.3:
+                return "dark green"
+            if name == "blue" and light < 0.25:
+                return "dark blue"
+            return name
+    return "red"
+
+
+def _shade(tint: float) -> str:
+    return f", Lighter {round(tint * 100)}%" if tint > 0 else f", Darker {round(-tint * 100)}%"
+
+
+def _color(c, theme: dict[int, str] | None = None) -> str | None:
+    """Colours as Excel's colour picker names them: 'Accent 2 (blue), Lighter 60%' or '#0070C0 (blue)'."""
     if c is None:
         return None
     if c.type == "rgb" and isinstance(c.rgb, str):
-        return None if c.rgb in ("00000000",) else c.rgb
+        if c.rgb in ("00000000",) or len(c.rgb) < 6:
+            return None
+        rgb = c.rgb[-6:].upper()
+        return f"#{rgb} ({_family(rgb)})"
     if c.type == "theme":
-        return f"theme:{c.theme}" + (f" tint:{round(c.tint, 2)}" if c.tint else "")
+        slot = _THEME_SLOTS[c.theme][1] if 0 <= c.theme < len(_THEME_SLOTS) else f"theme {c.theme}"
+        rgb = (theme or {}).get(c.theme)
+        name = f"{slot} ({_family(rgb)}, #{rgb})" if rgb else slot
+        return name + (_shade(c.tint) if c.tint else "")
     if c.type == "indexed":
         return f"indexed:{c.indexed}"
     return None
 
 
 def _format(cell: Cell) -> dict[str, Any]:
+    """Only what differs from Excel's defaults, so a formatted range stays small for the model."""
     f, a, b = cell.font, cell.alignment, cell.border
-    out: dict[str, Any] = {
-        "font": {
-            "name": f.name, "size": f.sz, "bold": bool(f.b), "italic": bool(f.i),
-            "underline": f.u, "color": _color(f.color),
-        },
-        "number_format": cell.number_format,
-        "align": {"horizontal": a.horizontal, "vertical": a.vertical, "wrap": bool(a.wrap_text), "indent": a.indent},
-        "border": {side: getattr(b, side).style for side in ("left", "right", "top", "bottom") if getattr(b, side).style},
-        "style": cell.style,
-    }
+    wb = getattr(getattr(cell, "parent", None), "parent", None)
+    theme = _theme_rgb(getattr(wb, "loaded_theme", None))
+    font = {"name": f.name, "size": f.sz}
+    font.update({k: v for k, v in (("bold", bool(f.b)), ("italic", bool(f.i)), ("underline", f.u),
+                                   ("color", _color(f.color, theme))) if v})
+    out: dict[str, Any] = {"font": font}
+    if cell.number_format != "General":
+        out["number_format"] = cell.number_format
+    align = {k: v for k, v in (("horizontal", a.horizontal), ("vertical", a.vertical),
+                               ("wrap", bool(a.wrap_text)), ("indent", a.indent)) if v}
+    if align:
+        out["align"] = align
+    border = {}
+    for side in ("left", "right", "top", "bottom"):
+        edge = getattr(b, side)
+        if edge.style:
+            color = _color(edge.color, theme)
+            border[side] = f"{edge.style}, {color}" if color else edge.style
+    if border:
+        out["border"] = border
+    if cell.style and cell.style != "Normal":
+        out["style"] = cell.style
     fill = cell.fill
     if fill is not None and fill.fill_type:
-        out["fill"] = {"type": fill.fill_type, "color": _color(fill.fgColor)}
+        out["fill"] = {"type": fill.fill_type, "color": _color(fill.fgColor, theme)}
+    return out
+
+
+def _ranges(coords: list[tuple[int, int]]) -> list[str]:
+    """[(row, col), ...] -> ['A3:H23', 'B30'] (cells joined into rectangles where possible)."""
+    from collections import defaultdict
+
+    by_col: dict[int, list[int]] = defaultdict(list)
+    for r, c in coords:
+        by_col[c].append(r)
+    by_rows: dict[tuple[int, int], list[int]] = defaultdict(list)
+    for c, rows in sorted(by_col.items()):
+        rows.sort()
+        start = prev = rows[0]
+        for r in rows[1:] + [None]:
+            if r is not None and r == prev + 1:
+                prev = r
+                continue
+            by_rows[(start, prev)].append(c)
+            if r is not None:
+                start = prev = r
+    out = []
+    for (r1, r2), cols in sorted(by_rows.items(), key=lambda kv: (kv[0][0], kv[1][0])):
+        start = prev = cols[0]
+        for c in cols[1:] + [None]:
+            if c is not None and c == prev + 1:
+                prev = c
+                continue
+            a, b = f"{get_column_letter(start)}{r1}", f"{get_column_letter(prev)}{r2}"
+            out.append(a if a == b else f"{a}:{b}")
+            if c is not None:
+                start = prev = c
     return out
 
 
 # ---------------------------------------------------------------- public tools
+
+def _frozen(ws) -> dict[str, Any]:
+    """Frozen rows/columns from the pane's split. openpyxl's ws.freeze_panes returns the pane's top-left cell, which is
+    the SCROLL position of the lower pane (e.g. 'A26' when the top row was frozen while scrolled down), not the split."""
+    pane = ws.sheet_view.pane
+    if pane is None or pane.state not in ("frozen", "frozenSplit"):
+        return {"freeze_panes": None, "frozen_rows": 0, "frozen_columns": 0}
+    rows, cols = int(pane.ySplit or 0), int(pane.xSplit or 0)
+    return {"freeze_panes": f"{get_column_letter(cols + 1)}{rows + 1}", "frozen_rows": rows, "frozen_columns": cols}
+
 
 def workbook_overview(file: str) -> dict[str, Any]:
     """Sheets, sizes, defined names, freeze panes, zoom, merged cells and other structure of a workbook."""
@@ -176,7 +295,7 @@ def workbook_overview(file: str) -> dict[str, Any]:
             "used_range": ws.dimensions,
             "max_row": ws.max_row,
             "max_column": ws.max_column,
-            "freeze_panes": ws.freeze_panes,
+            **_frozen(ws),
             "zoom": view.zoomScale or 100,
             "zoom_set_explicitly": view.zoomScale is not None,
             "merged_ranges": [str(r) for r in ws.merged_cells.ranges][:MAX_LIST],
@@ -212,16 +331,20 @@ def read_cells(file: str, sheet: str, cell_range: str, with_format: bool = False
     max_row = min(max_row or ws_f.max_row, ws_f.max_row)
     max_col = min(max_col or ws_f.max_column, ws_f.max_column)
     cells, truncated = [], False
+    groups: dict[str, list[tuple[int, int]]] = {}
     for r in range(min_row, max_row + 1):
         for c in range(min_col, max_col + 1):
-            if len(cells) >= MAX_CELLS:
-                truncated = True
-                break
             cf = ws_f.cell(row=r, column=c)
             if isinstance(cf, MergedCell):
                 continue
+            if with_format and sum(map(len, groups.values())) < MAX_CELLS * 4:
+                key = json.dumps(_format(cf), sort_keys=True, ensure_ascii=False)
+                groups.setdefault(key, []).append((r, c))
             value = cf.value
-            if value is None and not with_format:
+            if value is None:
+                continue
+            if len(cells) >= MAX_CELLS:
+                truncated = True
                 continue
             entry: dict[str, Any] = {"cell": cf.coordinate}
             if isinstance(value, str) and value.startswith("="):
@@ -229,10 +352,14 @@ def read_cells(file: str, sheet: str, cell_range: str, with_format: bool = False
                 entry["value"] = _jsonable(ws_v.cell(row=r, column=c).value)
             else:
                 entry["value"] = _jsonable(value)
-            if with_format:
-                entry["format"] = _format(cf)
             cells.append(entry)
-    return {"file": file, "sheet": ws_f.title, "range": cell_range, "cells": cells, "truncated": truncated, "warnings": warnings}
+    out = {"file": file, "sheet": ws_f.title, "range": cell_range, "cells": cells, "truncated": truncated}
+    if with_format:
+        # Cells with the same formatting are listed once as ranges, instead of repeating the format per cell
+        # (51 rows × 8 columns used to be ~145 KB and overflowed the model's context).
+        out["formats"] = [{"cells": _ranges(rc), "format": json.loads(k)} for k, rc in groups.items()]
+    out["warnings"] = warnings
+    return out
 
 
 def sheet_preview(file: str, sheet: str | None = None, max_rows: int = 40, max_cols: int = 15) -> dict[str, Any]:

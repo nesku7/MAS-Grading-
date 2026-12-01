@@ -26,7 +26,7 @@ import reviews as review_store
 from audit import logger as audit_logger
 from audit.logger import AuditLogger
 from audit.checks import load_events, load_results, run_checks
-from config import Config
+from config import ROOT, Config
 from llm import STOP_FILE, RunStopped
 from tools import sandbox
 from tools.submissions import match_submissions
@@ -243,7 +243,8 @@ class AutoGrader:
                 "poll_seconds": self.cfg.autorun.poll_seconds, "settle_minutes": self.cfg.autorun.settle_minutes,
                 "run": self.cfg.autorun.run_name,
                 "ready": [asdict(p) for p in s.ready] if s else [], "settling": [asdict(p) for p in s.settling] if s else [],
-                "waiting_for_rubric": s.waiting_for_rubric if s else {}}
+                "waiting_for_rubric": s.waiting_for_rubric if s else {},
+                "failed": [asdict(p) for p in s.failed] if s else []}
 
     def _log(self, event: str, **data) -> None:
         AuditLogger(autorun.auto_run_dir(self.cfg), run_id=self.cfg.autorun.run_name).log(event, **data)
@@ -375,9 +376,37 @@ def create_app(cfg: Config) -> FastAPI:
             "runs": list_runs(),
         }
 
+    async def _api_health(s: dict, key_env: str, base_url: str, name: str) -> dict:
+        import os
+
+        from dotenv import load_dotenv
+
+        load_dotenv(ROOT / ".env")
+        key = os.getenv(key_env)
+        if not key:
+            return {"ok": False, "message": f"{key_env} is not set in autograder/.env"}
+        try:
+            async with httpx.AsyncClient(timeout=5) as c:
+                r = await c.get(f"{base_url.rstrip('/')}/models", headers={"Authorization": f"Bearer {key}"})
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "message": f"{name} API not reachable: {type(e).__name__}"}
+        if r.status_code in (401, 403):
+            return {"ok": False, "message": f"{name} rejected the API key (check {key_env} in autograder/.env)"}
+        if r.status_code != 200:
+            return {"ok": False, "message": f"{name} API answered HTTP {r.status_code}"}
+        ids = {m.get("id", "").removeprefix("models/") for m in r.json().get("data", [])}
+        if s["model"] not in ids:
+            return {"ok": False, "message": f"Model {s['model']} is not available for this key"}
+        return {"ok": True, "message": f"{name} {s['model']} ready"}
+
     @app.get("/api/health")
     async def health() -> dict:
         s = cfg.llm.settings()
+        if cfg.llm.backend == "gemini":
+            return await _api_health(s, "GEMINI_API_KEY", s["base_url"], "Gemini")
+        if cfg.llm.backend in ("openai", "aihub"):
+            return await _api_health(s, s.get("key_env", "OPENAI_API_KEY"), s.get("base_url") or "https://api.openai.com/v1",
+                                     "AI Hub" if cfg.llm.backend == "aihub" else "OpenAI")
         if cfg.llm.backend != "ollama-local":
             return {"ok": None, "message": f"{cfg.llm.backend}: not checked"}
         try:

@@ -1,0 +1,285 @@
+# Rubric for М3 – Volunteers list (70 points)
+# Drafted by qwen3.5:9b on 2026-11-27 11:06. Status: DRAFT, not approved.
+#
+# Review every criterion: points, check_method and partial_credit. Edit freely; points must add up to 70.
+# Then approve it:   .venv/bin/python main.py approve M3_Volunteers
+# Editing an approved rubric voids the approval until you approve it again.
+task_id: M3_Volunteers
+label: М3 – Volunteers list
+total_points: 70.0
+approved: false
+approved_at: null
+approved_hash: null
+drafted_by: qwen3.5:9b
+drafted_at: '2026-11-27T11:06:38.377918'
+source: Module3.pdf pages 1-6; edited by the teacher 2026-12-01 10:27; edited by the teacher 2026-12-01 11:22
+notes:
+- 'Layout of VolunteersList: title in A1 (five-cell space A1:E1, logo to its right); column headers in row 3 (A
+  Num, B First Name, C Last Name, D Start Date, E Days Worked, F Home Phone, G Mobile Phone, H Roles); list data
+  in rows 4-23 (Num 1-20); the test volunteer Num 12 is row 15; the copy is A30 (heading) and A32:H52.'
+- First/Last Name formatting (tasks 5 and 6, c15-c18) is checked in the copy (row 32 on), because the original cells
+  are cleared in task 8.
+- Bottom alignment of the headers also counts when left at the default (Excel stores it as an empty value).
+- 'Test row (Num 12): 1 pt name/date/days, 1 pt phones/roles, 3 pts same formatting as the other rows. A date typed
+  as text ''12/31/2020'' counts as data but not as format.'
+- If the student worked in more than one sheet (e.g. 'VolunteersList (2)' or a separate 'My work' sheet), grade
+  the more complete version and say which sheet was graded.
+- 'Colours are named as the inspector reports Excel theme colours: Accent 1 = dark green, Accent 2 = blue, Accent
+  5 = gold in this workbook''s theme.'
+- Rewritten on 2026-12-01 for Claude Opus 5.5 from the task PDF (pages 52-55), the real sheet layout and the teacher's
+  grading decisions; c6/c7/c8/c2 partial credit is a proposal - review before approving.
+- 'Calibrated on 2026-12-01 against the teacher''s per-student points: any real date format is accepted (c25), phone
+  numbers are judged by how they display (c29), wrap is not part of c23.'
+criteria:
+- id: c1
+  description: Open Cornerstone_volunteers_list_starter.xlsx (and save it with the student's name).
+  points: 1.0
+  check_method: A workbook from this task was submitted (sheet VolunteersList with the volunteer list). The file
+    name is not graded here.
+  evidence_needed:
+  - 'workbook_overview: sheet names'
+  partial_credit: 1 point whenever the submitted workbook is this task's file.
+- id: c2
+  description: Title 'List of Volunteers' centered horizontally in the five-cell space A1:E1.
+  points: 4.0
+  check_method: 'A1 holds the title and is centered across A1:E1: either A1:E1 is merged with horizontal alignment
+    center (Merge & Center), or A1:E1 use ''centerContinuous'' (Center Across Selection).'
+  evidence_needed:
+  - merged ranges (workbook_overview)
+  - A1 horizontal alignment
+  partial_credit: 2 points if A1:E1 is merged but not centered, or A1 is centered without spanning A1:E1; 0 if neither.
+- id: c3
+  description: Title centered vertically within row 1.
+  points: 3.0
+  check_method: A1 (the merged title cell) has vertical alignment 'center'.
+  evidence_needed:
+  - A1 vertical alignment
+  partial_credit: null
+- id: c4
+  description: Title theme font Verdana (Headings).
+  points: 1.0
+  check_method: A1 font name is Verdana. Bold is NOT part of this step.
+  evidence_needed:
+  - A1 font name
+  partial_credit: null
+- id: c5
+  description: Title font size 28 pt.
+  points: 1.0
+  check_method: A1 font size is 28.
+  evidence_needed:
+  - A1 font size
+  partial_credit: null
+- id: c6
+  description: 'Title font colour: Theme Font Color Blue, Accent 2.'
+  points: 2.0
+  check_method: 'A1 font colour is ''Accent 2'' with no Lighter/Darker shade (the tool shows e.g. ''Accent 2 (blue,
+    #0078D4)'').'
+  evidence_needed:
+  - A1 font colour
+  partial_credit: 1 point for a lighter or darker shade of Accent 2 (e.g. 'Accent 2, Lighter 60%'); 0 for any other
+    colour.
+- id: c7
+  description: 'Title fill: Theme Fill Color Gold, Accent 5, Lighter 80%.'
+  points: 2.0
+  check_method: 'A1 has a solid fill ''Accent 5, Lighter 80%'' (shown e.g. as ''Accent 5 (gold, #FFB900), Lighter
+    80%'').'
+  evidence_needed:
+  - A1 fill
+  partial_credit: 1 point for Accent 5 with another shade; 0 for no fill or another colour.
+- id: c8
+  description: 'Borders: thinnest solid line, colour Blue, Accent 2, outline and inside of the list.'
+  points: 3.0
+  check_method: 'The list cells A3:H23 (headers and data) have ''thin'' borders on all sides (outline and inside)
+    in colour Accent 2. Read the formats of A3:H23 with with_format=True: the border entries show style and colour.'
+  evidence_needed:
+  - border style and colour of A3:H23
+  partial_credit: 1 point if thin borders cover the list but in another colour or with gaps (e.g. only the outline);
+    0 if there are no borders or a thicker/dashed style.
+- id: c9
+  description: List cell contents start at the top of the cells.
+  points: 2.0
+  check_method: The data cells A4:H23 have vertical alignment 'top' (headers in row 3 are set to bottom later, see
+    c13).
+  evidence_needed:
+  - vertical alignment of A4:H23
+  partial_credit: 1 point if most data columns are top-aligned but some are not.
+- id: c10
+  description: Column headers formatted with the Heading 3 cell style.
+  points: 2.0
+  check_method: Cells A3:H3 have the cell style 'Heading 3'.
+  evidence_needed:
+  - style of A3:H3
+  partial_credit: 1 point if only some headers have it.
+- id: c11
+  description: Column header text readable without changing the column widths.
+  points: 4.0
+  check_method: A3:H3 have Wrap Text on (or manual line breaks) so that long headers such as 'Days Worked', 'Home
+    Phone', 'Mobile Phone' show completely; the column widths stay as in the starter file.
+  evidence_needed:
+  - wrap setting of A3:H3
+  - column widths
+  partial_credit: 2 points if wrap is on for some long headers but not all.
+- id: c12
+  description: Headers centered horizontally within each cell.
+  points: 1.0
+  check_method: A3:H3 horizontal alignment 'center'.
+  evidence_needed:
+  - horizontal alignment of A3:H3
+  partial_credit: null
+- id: c13
+  description: Header contents line up at the bottom of the cells.
+  points: 2.0
+  check_method: A3:H3 vertical alignment is 'bottom' OR not set (Excel stores the default bottom as an empty value;
+    this counts as bottom). 'top' or 'center' is wrong.
+  evidence_needed:
+  - vertical alignment of A3:H3
+  partial_credit: null
+- id: c14
+  description: 'Num column: numbers centered horizontally.'
+  points: 1.0
+  check_method: A4:A23 horizontal alignment 'center'.
+  evidence_needed:
+  - horizontal alignment of A4:A23
+  partial_credit: null
+- id: c15
+  description: First Name data cells bold and italic.
+  points: 1.0
+  check_method: 'Checked in the COPY (B33:B52), because the original cells B4:B23 are cleared in a later step (c22):
+    bold and italic.'
+  evidence_needed:
+  - font bold/italic of B33:B52
+  partial_credit: null
+- id: c16
+  description: First Name font colour Theme Color Dark Green, Accent 1.
+  points: 1.0
+  check_method: 'In the copy B33:B52: font colour ''Accent 1'' (dark green) with no shade.'
+  evidence_needed:
+  - font colour of B33:B52
+  partial_credit: null
+- id: c17
+  description: First Name fill Theme Color Gold, Accent 5, Lighter 80%.
+  points: 1.0
+  check_method: 'In the copy B33:B52: solid fill ''Accent 5, Lighter 80%''.'
+  evidence_needed:
+  - fill of B33:B52
+  partial_credit: null
+- id: c18
+  description: Last Name cells formatted like the First Name cells (Format Painter).
+  points: 3.0
+  check_method: 'In the copy C33:C52: bold, italic, font ''Accent 1'', fill ''Accent 5, Lighter 80%'' - the same
+    as B33:B52.'
+  evidence_needed:
+  - font and fill of C33:C52
+  partial_credit: '1 point for each of: bold+italic, font colour, fill.'
+- id: c19
+  description: Cell A30 contains 'Showing My Work'.
+  points: 1.0
+  check_method: A30 = 'Showing My Work' (letter case and surrounding spaces do not matter).
+  evidence_needed:
+  - A30 value
+  partial_credit: null
+- id: c20
+  description: A30:H30 formatted with the Heading 1 style.
+  points: 2.0
+  check_method: A30:H30 cell style 'Heading 1'.
+  evidence_needed:
+  - style of A30:H30
+  partial_credit: 1 point if only A30 has Heading 1.
+- id: c21
+  description: Copy of the list A3:H23 pasted starting at A32.
+  points: 3.0
+  check_method: A32:H52 holds the list with its header row in row 32 (Num, First Name, ...) and Num 1-20 in rows
+    33-52, matching A3:H23 as it was at that point (with its formatting).
+  evidence_needed:
+  - sheet_preview rows 30-52
+  partial_credit: 2 points if the copy is there but starts one row off or omits the header row; 0 if missing.
+- id: c22
+  description: Formatting of the ORIGINAL First/Last Name data cells cleared (headers kept).
+  points: 2.0
+  check_method: B4:C23 no longer have italic, the Accent 1 font colour or the Accent 5 fill (they were cleared before
+    c23); the headers B3:C3 keep their Heading 3 style. Bold on B4:C23 is expected again from c23.
+  evidence_needed:
+  - font/fill of B4:C23
+  - style of B3:C3
+  partial_credit: 1 point if only part of the range was cleared.
+- id: c23
+  description: First/Last Name data cells formatted like the Roles data cells, and bold.
+  points: 4.0
+  check_method: 'B4:C23 have the formatting the Roles data cells H4:H23 had at that step: the same font (name, size,
+    colour, not italic), fill, borders and alignment (incl. top). Wrap Text is NOT part of this step - the Roles
+    cells get wrap only later (c30), so missing wrap here is not an error. Plus: B4:C23 are bold.'
+  evidence_needed:
+  - formats of B4:C23 and H4:H23
+  partial_credit: 3 points for matching the Roles cells (ignoring wrap), 1 point for bold.
+- id: c24
+  description: Start Date data cells centered horizontally.
+  points: 1.0
+  check_method: D4:D23 horizontal alignment 'center'.
+  evidence_needed:
+  - horizontal alignment of D4:D23
+  partial_credit: null
+- id: c25
+  description: Start date of Maura Mejia shows as 11/29/2013 or 29-11-2013.
+  points: 3.0
+  check_method: 'Maura Mejia''s start date (row 4; use find_text if moved) and the other start dates are real dates
+    (datetime values, not text) with a date number format, so they display as a date such as 11/29/2013 or 29-11-2013.
+    Accept any date format: ''mm-dd-yy'' is how the file stores Excel''s built-in Short Date (Excel shows it as
+    11/29/2013 on a US system), and m/d/yyyy, mm/dd/yyyy, d/m/yyyy, dd-mm-yyyy and yyyy-mm-dd are accepted too.'
+  evidence_needed:
+  - value type and number format of Maura's start date
+  - number format of D4:D23
+  partial_credit: 2 points if most start dates are real dates with a date format but some (e.g. Maura's) are typed
+    as text; 0 if the dates are text or show as bare serial numbers (General, e.g. 41607).
+- id: c26
+  description: Days Worked data aligned right.
+  points: 1.0
+  check_method: E4:E23 horizontal alignment 'right'.
+  evidence_needed:
+  - horizontal alignment of E4:E23
+  partial_credit: null
+- id: c27
+  description: Days Worked formatted as a number with one decimal place.
+  points: 4.0
+  check_method: E4:E23 number format '0.0' (or '#,##0.0').
+  evidence_needed:
+  - number format of E4:E23
+  partial_credit: '2 points for an Accounting/Currency-style format with one decimal (e.g. ''_(* #,##0.0_)...'');
+    0 for General, ''0'', ''0.00'' or no format.'
+- id: c28
+  description: Phone number data cells centered horizontally.
+  points: 1.0
+  check_method: Home Phone and Mobile Phone data cells F4:G23 horizontal alignment 'center'.
+  evidence_needed:
+  - horizontal alignment of F4:G23
+  partial_credit: null
+- id: c29
+  description: Phone number data cells formatted as Phone Number.
+  points: 4.0
+  check_method: 'The phone data cells F4:G23 display as phone numbers: either a phone number format is applied (Special
+    > Phone Number ''[<=9999999]###-####;(###) ###-####'', ''000-0000'', ''000-000-0000''), or the entries are already
+    phone-style text such as ''555-0198''. The teacher grades the displayed result, so text phone numbers with General
+    or ''0.00'' format count. The test row''s own phones are graded in c31.'
+  evidence_needed:
+  - number format of F4:G23
+  - F15/G15 value and format
+  partial_credit: 0 only if the phone numbers display as plain numbers or with decimals (e.g. 5550198 or 1234567.00)
+    in the list rows 4-14.
+- id: c30
+  description: Roles data text readable without changing column widths.
+  points: 4.0
+  check_method: H4:H23 have Wrap Text on (long roles such as 'Day camp for children ages 5-15' show completely);
+    the width of column H stays as in the starter.
+  evidence_needed:
+  - wrap setting of H4:H23
+  partial_credit: 2 points if wrap is on for only part of the Roles cells.
+- id: c31
+  description: Test row Num 12 entered with the list's formatting.
+  points: 5.0
+  check_method: 'Row 15 (Num 12): B15/C15 the student''s own first and last name, D15 12/31/2020, E15 0, F15 and
+    G15 1234567, H15 ''Parking, food server/seller, ticket sales''; then the same formatting as the other rows (bold
+    names, the date format of D, ''0.0'' in E, the phone format, wrapped roles).'
+  evidence_needed:
+  - values of A15:H15
+  - formats of A15:H15 compared with row 14
+  partial_credit: 1 point for name/date/days entered, 1 point for phones/roles entered, 3 points for formatting
+    identical to the other rows. A date typed as text '12/31/2020' counts as data, not as format.

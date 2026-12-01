@@ -1,8 +1,8 @@
 # Autograder configuration. Paths are relative to this file.
 
 llm:
-  # ollama-cloud | ollama-local | anthropic | gemini
-  backend: ollama-local        # cloud account has no usage credits (HTTP 402); local qwen3.5:9b is free and private
+  # ollama-cloud | ollama-local | anthropic | gemini | openai | aihub
+  backend: aihub               # company AI Hub gateway (key in .env); was: openai (gpt-6.2-sol); ollama-local (qwen3.5:9b) is free and keeps files on this Mac
   model: gpt-oss:120b          # alternatives on Ollama Cloud: qwen3-coder:480b, deepseek-v3.1:671b
   temperature: 0.0
   enforce_schema: true         # ask the server to constrain output to the JSON schema (Ollama backends)
@@ -19,9 +19,28 @@ llm:
       keep_alive: 30m            # keep the model loaded between calls and runs (default unloads after 5 idle min)
     anthropic:                   # needs ANTHROPIC_API_KEY (separate from a Claude subscription)
       model: claude-sonnet-5-5
-    gemini:                      # needs GEMINI_API_KEY
-      model: gemini-2.5-pro
+    openai:                      # needs OPENAI_API_KEY in .env; submissions' facts are sent to OpenAI's API
+      model: gpt-6.2-sol
+      api: responses             # this model takes tools only on the Responses API (chat: chat completions)
+      reasoning_effort: medium   # low | medium | high | xhigh
+      temperature: null          # reasoning models accept only their default temperature
+      request_timeout_s: 300
+      max_retries: 6             # rate limits (HTTP 429) and server errors are retried with back-off
+    aihub:                       # company AI Hub gateway (OpenAI-compatible); key AIHUB_API_KEY in .env
+      base_url: https://adesso-ai-hub.3asabc.de/v1
+      key_env: AIHUB_API_KEY
+      model: claude-opus-5-5*
+      api: chat                  # chat completions (the gateway's OpenAI-compatible endpoint)
+      prompt_cache: true         # mark prompts for Claude prompt caching (repeated input billed at ~10%)
+      temperature: 0.0
+      max_tokens: 8192
+      request_timeout_s: 300
+      max_retries: 6
+    gemini:                      # needs GEMINI_API_KEY in .env; submissions' facts are sent to Google's API
+      model: gemini-3.5-flash      # works on the free tier; gemini-3.1-pro-preview needs billing on the key
       base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+      request_timeout_s: 300     # stop waiting for one model call
+      max_retries: 6             # rate limits (HTTP 429) and server errors are retried with back-off
 
 paths:
   # Untouched submissions (the student folders themselves carry grading notes from the manual pass).
