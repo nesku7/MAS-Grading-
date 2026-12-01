@@ -80,6 +80,7 @@ def band(y0, y1, label):
 # ---------------------------------------------------------------- header
 back.append(f'<rect width="{W}" height="{H}" fill="#ffffff"/>')
 text(32, 48, "Autograder — agents, roles and communication", 20, "bold", anchor="start")
+text(762, 48, "agents run on Claude Opus 5.5 (AI Hub) · model set in config.yaml", 9, fill=MUTED, anchor="end")
 text(32, 68, "5 LLM agents judge; code reads the files, validates, stops every loop and writes the report; "
              "the teacher has the last word.", 10.5, fill=MUTED, anchor="start")
 lx = 32
@@ -124,7 +125,7 @@ node(507, cy, "Reviewer", "LLM · re-checks", "llm")
 node(680, cy, "Validator", "complete & valid?", "code", w=112, h=66, shape="diamond")
 node(401, 566, "Inspector tools", "read-only · run first by code", "code", w=140)
 node(220, 566, "Student file", "xlsx · xls · csv · pdf", "store", shape="store")
-text(401, 606, "facts up front; agents ask for more (≤ 12 tool calls per turn)", 9.5, fill=MUTED)
+text(401, 606, "facts up front (values, formats, widths); agents ask for more (≤ 12 calls/turn)", 9.5, fill=MUTED)
 
 arrow([(154, cy), (236, cy)])
 text(195, cy - 22, "file facts (code),", 9, fill=MUTED)
@@ -183,8 +184,8 @@ out.append(f'<rect x="32" y="1002" width="730" height="104" rx="10" fill="{KINDS
 text(46, 1021, "Stopping rules — enforced by code, never by an agent", 12, "bold", anchor="start")
 rules = [
     "RubricDesigner ≤ 3 attempts  ·  Grader ↔ Reviewer ≤ 3 rounds (stops only on a reply that starts with “VERDICT: APPROVED”)",
-    "≤ 12 tool calls per agent turn  ·  ≤ 2 repairs of invalid scores  ·  each model reply ≤ 6,144 tokens and ≤ 300 s",
-    "Each submission is graded once per run; a resumed run skips finished ones. Anything unresolved is flagged for the teacher.",
+    "≤ 12 tool calls per turn (identical repeats refused, replies ≤ 12k chars)  ·  ≤ 2 repairs of invalid scores  ·  each reply ≤ 300 s",
+    "Graded once per run; API refusals (budget, quota, wrong model) stop the run. Anything unresolved is flagged for the teacher.",
     "■ Stop run (UI) ends a run within ~1 s via a STOP file checked during model calls; automatic grading then pauses.",
     "Memory: no learning between runs; within a run ≤ 4 reviewer-approved decisions per criterion are shown as precedents.",
 ]

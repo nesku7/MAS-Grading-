@@ -3,7 +3,9 @@
 The system has **five LLM agents**. Code sits between them and makes every decision that must be exact:
 it reads the files, validates, counts, logs, stops conversations and writes the report. The teacher edits and
 approves the rubrics and has the last word on every flagged grade. Grading starts from the web UI, from the
-command line, or on its own when new or changed submissions appear (see *Automatic grading*).
+command line, or on its own when new or changed submissions appear (see *Automatic grading*). The agents run on a
+model chosen in `config.yaml`: currently Claude Opus 5.5 through the company AI Hub, earlier a local `qwen3.5:9b`
+(see *Models and backends*).
 
 ## Schema
 
@@ -22,12 +24,12 @@ for another try. Everything is written to the audit trail by code, not reported 
 |---|---|---|---|---|
 | **RubricDesigner** | LLM agent | Task PDF text (OCR), points per task, teacher's policies | Draft rubric: criteria, points, check method, evidence needed | – (drafts only; the teacher approves) |
 | **Grader** | LLM agent | File facts read by code, approved rubric, precedents | Score per criterion with evidence, reasoning, confidence | Yes, proposes them |
-| **Reviewer** | LLM agent | The Grader's scores, the same file and tools | `VERDICT: APPROVED` or `VERDICT: REVISE` + objection | Indirectly: a REVISE makes the Grader change them |
+| **Reviewer** | LLM agent | The Grader's scores, the same file facts and tools (tools only for a criterion it disputes) | `VERDICT: APPROVED` or `VERDICT: REVISE` + one line per disputed criterion | Indirectly: a REVISE makes the Grader change them |
 | **Auditor** | LLM agent | Audit facts computed by code | Commentary in `audit_summary.md` | No |
 | **FeedbackWriter** | LLM agent | A student's final scores and reasons | The "Коментар" part of the student's feedback | No |
 | Orchestrator | code | Approved rubrics, matched submissions | One Grader+Reviewer conversation per submission, task by task | No |
 | Auto-watcher | code | Submissions folder, approved rubrics | Starts a grading job for new or changed files, then waits for the teacher | No |
-| Inspector tools | code | Excel/PDF files (read-only, sandboxed) | Facts: cell values and formulas, fonts, widths, PDF text and fonts… Run once by code before the agents start (PDF text and fonts, workbook structure), and by the agents for anything more specific | No |
+| Inspector tools | code | Excel/PDF files (read-only, sandboxed) | Facts: cell values and formulas, fonts, colours named as in Excel ("Accent 2 (blue), Lighter 60%"), fills, borders with colour, alignment, number formats, widths, frozen rows, defined names (also in legacy .xls), PDF text and fonts. Run once by code before the agents start (PDF text and fonts; workbook structure, and per sheet the values, the formats grouped into ranges and the column widths), and by the agents for anything beyond that | No |
 | Validator | code | Rubric drafts and grading replies | Accept, or send back with the exact error | No (rejects invalid output) |
 | Audit checks / report builder | code | `audit.jsonl`, `results.jsonl`, teacher reviews | Review queue, `report.xlsx` (formulas), feedback tables | No |
 | **Teacher** | human | Drafts, flagged results | Edits and approves rubrics (in the UI); approves or changes grades; can stop any run | Yes, the final word |
@@ -72,36 +74,76 @@ Code ends every conversation; no agent decides when to stop:
 |---|---|---|
 | RubricDesigner ↔ Validator | 3 attempts | Task reported as failed; no rubric is saved |
 | Grader ↔ Reviewer | 3 rounds (`max_turns = 6`); ends early only on a reply that **starts** with `VERDICT: APPROVED` | Last scores kept, flagged "Reviewer did not approve" for the teacher |
-| Agent ↔ tools | 12 tool calls per agent turn | The agent must answer with what it has |
+| Agent ↔ tools | 12 tool calls per agent turn; an identical repeat call is refused ("already called, use that result"); one tool reply ≤ 12,000 characters | The agent must answer with what it has. (A small model once repeated the same call until its context was full and the call timed out.) |
 | Invalid scores JSON → Grader | Code first repairs brackets the model forgot (a missing `]`) and a single evidence text instead of a list; then 2 repair attempts by the Grader | Submission skipped and logged; the run continues |
-| One model reply | 6,144 output tokens, 300 s | Long reply is cut off and marked; a call that gets no answer stops the run with a "resume" hint |
-| The run itself | Each submission graded once (task × student loop); a resumed run skips finished ones | – |
+| One model reply | output token cap (6,144 locally, 8,192 via the AI Hub), 300 s | Long reply is cut off and marked; a call that gets no answer stops the run with a "resume" hint |
+| The model API | An API refusal that is the same for every submission (wrong model, rejected key, no quota or budget left: HTTP 401/402/403/404/429, no connection) | The run stops at once, keeps finished results and can be resumed; it is not counted against any submission |
+| The run itself | Each submission graded once (task × student loop); a resumed run skips finished ones. Automatic grading skips a submission after 2 real failures since its file last changed | Listed as "skipped after 2 failed attempts" for the teacher |
 | The teacher | **■ Stop run** in the UI writes a `STOP` file into the run folder; model calls check it every second | The run ends within about a second, keeps finished results and can be continued; automatic grading pauses until Resume |
 
 Anything unresolved is **flagged for the teacher** instead of being retried.
 
+## Models and backends
+
+`llm.backend` in `config.yaml` chooses where the agents run; the API key of each lives only in `.env`. All backends
+get the same safeguards from code: ■ Stop within about a second, a 300 s limit per call, retries on rate limits, and
+every call logged with its tokens.
+
+| Backend | Model (as configured) | Notes |
+|---|---|---|
+| `aihub` (current) | `claude-opus-5-5*` | Company AI Hub, an OpenAI-compatible LiteLLM gateway (`base_url`, key `AIHUB_API_KEY`). Serves models of several providers; prompt caching is switched on with `prompt_cache: true`. |
+| `openai` | `gpt-6.2-sol` | api.openai.com. Newer reasoning models accept tools only on the Responses API, which AutoGen 0.7.5 does not speak: `openai_responses.py` adapts it (stateless, `store=False`; the model's encrypted reasoning is passed back with its tool calls). |
+| `gemini` | `gemini-3.5-flash` | Google's OpenAI-compatible endpoint. Gemini 3 rejects a tool call whose "thought signature" is not sent back; the client keeps the signatures by call id. Pro models need billing on the key. |
+| `ollama-local` | `qwen3.5:9b` | Free and private: nothing leaves the Mac. Slower and much less accurate (see *Accuracy*). |
+
+With every cloud backend the file facts (cell values, PDF text, file and folder names) go to that provider; with
+`ollama-local` they stay on the Mac.
+
 ## Tokens
 
-- **Measured on every model call:** prompt and output tokens, seconds, and why the reply ended (`model_call_finished` in
-  `audit.jsonl`). The Live tab's step log shows each call, and the totals per submission appear in the results and
-  in the report's *Прозрачност* sheet.
-- **Kept down by design** (tuned for the local `qwen3.5:9b`):
-  - **Facts read by code up front:** the PDF's fonts, pages and full text, or the workbook's structure, go into
-    the first message that both agents see. Before this, about half of all model calls only opened the file, and
-    each call re-sent the whole prompt.
+**Why a run needs so many tokens.** The model API keeps no memory between calls: every call re-sends the whole
+conversation so far (system prompt with the rubric, the file facts, every earlier tool result), and each call is
+billed for all of it. A tool call therefore costs a full model call, and two agents check every submission.
+
+- **Measured on every model call:** prompt and output tokens, tokens read from and written to the prompt cache,
+  seconds, and why the reply ended (`model_call_finished` in `audit.jsonl`). The Live tab's step log shows each call,
+  and the totals per submission appear in the results and in the report's *Прозрачност* sheet. On the AI Hub the
+  key's spend is shown by the gateway (`/key/info`).
+- **Kept down by design:**
+  - **Facts read by code up front:** the PDF's fonts, pages and full text; for a workbook its structure and, per
+    sheet (first 60 rows, 12 columns), the displayed values, the formats grouped into ranges ("A4:A23: centered,
+    top, thin Accent 2 borders") and the column widths. They go into the first message that both agents see, so
+    formatting tasks rarely need a tool call. Before this, about half of all model calls only opened the file.
+  - **Prompt caching (Claude through the AI Hub):** each request marks the system prompt and the newest message
+    with `cache_control`, so the part of the conversation that was already sent is read from cache at about 10 % of
+    the input price. Without the marks the gateway caches nothing.
+  - **Lean Reviewer and short replies:** the Reviewer checks against the facts and calls a tool only for a criterion
+    it disputes; objections are one line per criterion; reasoning for a full-points criterion is about 12 words.
+  - **No runaway tool loops:** identical repeat calls are refused and one tool reply is capped at 12,000 characters
+    (the formatting of a 51-row range was 145 KB before it was grouped into ranges).
   - **Only the tools that fit the file:** a PDF submission gets the 3 PDF tools, not all 10. That is about 1,000
     prompt tokens less on every call.
-  - **The prompt cache is reused:** the Grader's and the Reviewer's prompts start with the same rubric block, and
-    the precedents come last. Ollama keeps one prompt cache, so the agents can take turns without re-reading the
-    rubric.
-  - **Fixed context:** a 24k-token context (`num_ctx`), so a long prompt is never cut silently; a call that nearly
-    fills it is flagged.
-  - **The model stays loaded** for 30 minutes (`keep_alive`).
+  - **Shared prompt opening:** the Grader's and the Reviewer's prompts start with the same rubric block, and the
+    precedents come last, so a prompt cache (Ollama's single cache, or Claude's) can be reused when the agents take
+    turns.
+  - **Local model only:** a fixed 24k-token context (`num_ctx`), so a long prompt is never cut silently (a call that
+    nearly fills it is flagged), and the model stays loaded for 30 minutes (`keep_alive`).
   - **Short evidence** (one or two facts per criterion).
-  - **Limits:** a fresh conversation for each submission; no model call for a missing file; every reply capped at
-    6,144 tokens; the round and tool-call limits above.
-- **No budget:** there is no token budget yet; a long conversation is limited only by the round and tool limits.
-- **Example:** Cornerstone_Starter, local `qwen3.5:9b`, about 17–18 submissions per run:
+  - **Limits:** a fresh conversation for each submission; no model call for a missing file; every reply capped; the
+    round and tool-call limits above.
+- **Budget:** the code has no token budget of its own; a paid key's spend limit (e.g. the AI Hub's) stops the run
+  cleanly when it is reached (see *How endless loops are prevented*), and the run can be resumed after a top-up.
+- **Example, Claude Opus 5.5 through the AI Hub** (2026-12-01, all 89 submissions of 18 students, ~$5 per million
+  input and ~$15 per million output tokens as billed):
+
+  | Run | Input tokens | Output tokens | Cost |
+  |---|---|---|---|
+  | 81 submissions (Starter, Cornerstone2, Beehive, Colonies, 10 × Volunteers), before the savings | 4.0 M | 0.33 M | $24.8 |
+  | 18 × Volunteers after the savings (facts with formats, prompt caching, lean Reviewer) | 1.13 M (0.33 M read from cache, 0.80 M written to it) | 0.16 M | $8.0 |
+
+  Volunteers (31 criteria, 70 points) is the largest task: 7.9 model calls, ~150k input tokens and ~$0.90 per
+  submission before the savings; 3.2 calls, ~63k input tokens and ~$0.44 after.
+- **Example, local `qwen3.5:9b`:** Cornerstone_Starter, about 17–18 submissions per run:
 
   | Run | Model calls | Prompt tokens | Output tokens | Wall time |
   |---|---|---|---|---|
@@ -128,6 +170,30 @@ task's points.
 - **An edit always makes the rubric a draft again.** Grading, including automatic grading, uses it only after the
   teacher approves it again; the approval is tied to the rubric's content hash.
 
+**Calibration (2026-12-01).** The first drafts came from the local model and contained errors that cost every
+student points: Cornerstone2 expected J1/J2 values copied from File 1's solution picture, and required "corn" to be
+absent although "sweetcorn" contains it; Volunteers pointed to the wrong rows and columns throughout. The rubrics were
+rewritten from the task PDFs, the real sheet layout and the teacher's manual grading report (per-task points, notes
+and 15 grading decisions), then approved by the teacher. Where the report showed the teacher's actual rule, the
+rubric follows it, e.g. any real date format counts, phone numbers are judged by how they display, a wrong file
+type costs only the file-type criterion. Every version is kept in `rubrics/history`.
+
+## Accuracy
+
+Automatic totals per task compared with the teacher's manual grades (18 students):
+
+| Task (points) | `qwen3.5:9b`, first rubrics | `gpt-6.2-sol`, first rubrics | Claude Opus 5.5, calibrated rubrics |
+|---|---|---|---|
+| M1 Starter (9) | 4 exact, avg. diff. 1.28 | 12 exact, 0.44 | **17 exact, 0.11** |
+| M1 Cornerstone2 (9) | 1 exact, 2.76 | 1 exact, 1.88 | **15 of 17 exact, 0.18** |
+| M2 Beehive (8) | 4 exact, 2.06 | 6 exact, 0.81 | **13 exact, 0.39** |
+| M2 Colonies (10) | 2 exact, 2.06 | 7 exact, 0.81 | **12 exact, 0.39** |
+| M3 Volunteers (70) | 20.1 too low (11 graded) | 7.1 too low | **2.6 (11 of 18 within 2 points)** |
+
+Over the whole course (106 points) the Claude results differ from the teacher's totals by 3.3 points on average.
+Most of the gain came from fixing the rubrics and two inspector bugs (frozen rows were read from the scroll
+position; .xls defined names were dropped); the rest from the stronger model.
+
 ## Automatic grading
 The web UI server (`python main.py serve`) can grade by itself. It is switched on in `config.yaml`, under
 `autorun`.
@@ -142,6 +208,11 @@ The web UI server (`python main.py serve`) can grade by itself. It is switched o
   earlier teacher review of it is reset, because that review was about the old file.
 - **Stop:** ■ Stop run ends the run within about a second, through a `STOP` file the model calls check, and
   pauses automatic grading until the teacher presses Resume.
+- **Failures:** a submission whose grading failed twice since its file last changed is skipped and listed, so one
+  file the model cannot finish does not block the others or retry all night. An API refusal (spend budget reached,
+  wrong model, rejected key) stops the run and pauses automatic grading without counting against any submission.
+- **Ready check:** before starting, it checks the configured backend: Ollama is running and the model installed, or
+  the API key is set and the model is available to it.
 - **Audit trail:** every decision (`autorun_check`, `autorun_started`) is logged in `runs/grade-auto/audit.jsonl`.
 - **Starting at login:** `python main.py autostart install` adds a macOS LaunchAgent that starts the server at
   login (`uninstall` removes it, `status` shows it). Ollama starts at login by itself.
